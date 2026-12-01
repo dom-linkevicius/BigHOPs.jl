@@ -11,6 +11,8 @@ const BENCHMARKS = isempty(ARGS) || ARGS == ["all"] ? sort(collect(keys(TASKS)))
 all(in(keys(TASKS)), BENCHMARKS) ||
     error("unknown benchmark in $BENCHMARKS; pass any of $(sort(collect(keys(TASKS)))), \"all\", or nothing")
 
+"hpobench" in BENCHMARKS && include("benchmark_code/hpobench/hpobench.jl")
+
 function array_spec(ids)
     runs = UnitRange{Int}[]
     for id in ids

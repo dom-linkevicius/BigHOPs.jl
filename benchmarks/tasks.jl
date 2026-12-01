@@ -16,5 +16,13 @@ const NN_TASKS = [(sampler=name, executor=ex_name, repeat=repeat, sbatch="benchm
                    path=joinpath(NN_DIR, "$(name)_$(ex_name)", "repeat_$repeat.jld2"))
                   for ex_name in NN_EXECUTORS for repeat in 1:NN_REPEATS for name in NN_SAMPLERS]
 
-const TASKS = Dict("counting_ones" => COUNTING_ONES_TASKS, "nn" => NN_TASKS)
-const TASKS_PER_JOB = Dict("counting_ones" => 4, "nn" => 1)
+const HPOBENCH_DIR = joinpath(@__DIR__, "results", "hpobench")
+const HPOBENCH_REPEATS = parse(Int, get(ENV, "BIGHOPS_HPOBENCH_REPEATS", "50"))
+const HPOBENCH_TARGET = 1000.0
+const HPOBENCH_SAMPLERS = ("Random", "Hyperband", "ASHA", "DEHB", "BOHB")
+const HPOBENCH_TASKS = [(sampler=name, target=HPOBENCH_TARGET, repeat=repeat, sbatch="benchmark_code/hpobench/hpobench.sbatch",
+                         path=joinpath(HPOBENCH_DIR, name, "repeat_$repeat.jld2"))
+                        for repeat in 1:HPOBENCH_REPEATS for name in HPOBENCH_SAMPLERS]
+
+const TASKS = Dict("counting_ones" => COUNTING_ONES_TASKS, "nn" => NN_TASKS, "hpobench" => HPOBENCH_TASKS)
+const TASKS_PER_JOB = Dict("counting_ones" => 4, "nn" => 1, "hpobench" => 1)

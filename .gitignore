@@ -4,3 +4,5 @@
 Manifest.toml
 *.log
 benchmarks/results/
+benchmarks/data/
+benchmarks/.CondaPkg/

@@ -1,0 +1,15 @@
+[deps]
+python = "3.10.*"
+numpy = "<2"
+pandas = ""
+pyarrow = ""
+scikit-learn = ""
+scipy = ""
+pyyaml = ""
+requests = ""
+tqdm = ""
+
+[pip.deps]
+hpobench = "@ https://github.com/automl/HPOBench/archive/47bf141f79e6bdfb26d1f1218b5d5aac09d7d2ce.zip"
+configspace = "==0.6.1"
+openml = ""
