@@ -41,7 +41,8 @@ _smax(R::Int, r_min::Int, η::Int) = ndigits(R ÷ r_min; base=η) - 1
 _n_rungs(R::Int, r_min::Int, η::Int, bracket::Int) = _smax(R, r_min, η) + 2 - bracket
 function _capacity(R::Int, r_min::Int, η::Int, bracket::Int, rung::Int)
     smax = _smax(R, r_min, η)
-    n0 = ceil(Int, (smax + 1) * η^(smax + 1 - bracket) / _n_rungs(R, r_min, η, bracket))
+    # Hyperband paper rounds n0 up; HpBandSter and DEHB's code floor (smax+1)/(s+1) before multiplying by η^s.
+    n0 = ((smax + 1) ÷ _n_rungs(R, r_min, η, bracket)) * η^(smax + 1 - bracket)
     return max(1, floor(Int, n0 / η^(rung - 1)))
 end
 _resource(::Int, r_min::Int, η::Int, bracket::Int, rung::Int) = r_min * η^(bracket + rung - 2)
