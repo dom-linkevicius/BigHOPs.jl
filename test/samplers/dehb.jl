@@ -39,7 +39,7 @@ end
     de = s.inner
 
     @test sort(collect(keys(de.subpops))) == [1, 3, 9, 27]
-    @test [length(de.subpops[r]) for r in (1, 3, 9, 27)] == [27, 12, 6, 4]
+    @test [length(de.subpops[r]) for r in (1, 3, 9, 27)] == [27, 9, 6, 4]
     @test all(slots -> all(==(0), slots), values(de.subpops))
     @test sort(collect(keys(de.total_dispatched))) == [1, 3, 9, 27]
     @test all(==(0), values(de.total_dispatched))
@@ -55,11 +55,11 @@ end
     de = s.inner
 
     @test BigHOPs._next_slot(s, 3) == 1
-    de.total_dispatched[3] = 11
-    @test BigHOPs._next_slot(s, 3) == 12
-    de.total_dispatched[3] = 12
+    de.total_dispatched[3] = 8
+    @test BigHOPs._next_slot(s, 3) == 9
+    de.total_dispatched[3] = 9
     @test BigHOPs._next_slot(s, 3) == 1
-    de.total_dispatched[3] = 13
+    de.total_dispatched[3] = 10
     @test BigHOPs._next_slot(s, 3) == 2
 end
 
