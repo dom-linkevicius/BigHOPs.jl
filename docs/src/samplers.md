@@ -74,10 +74,10 @@ The computation given to a single evaluation of `f` is formalized via the notion
 - ``\eta`` -- the factor between rounds, after each round, the best $1/\eta$ of the trials continue with $\eta$ times the resource;
 - ``k`` -- repeat the whole schedule that many times.
 
-The number of brackets, rungs and trials follows [Li2018](@citet) definitions. With $s_{max} = \lfloor \log_\eta(R / r_{min}) \rfloor$, there are $s_{max} + 1$ brackets, indexed by $s = s_{max}, \dots, 0$ from the most to the least aggressive. Bracket $s$ has $s + 1$ rungs, and its first rung starts
+The number of brackets, rungs and trials follows [Li2018](@citet) definitions, except that the ratio in $n_s$ is rounded down, as in the code accompanying [Falkner2018](@citet) and [Awad2021](@citet). With $s_{max} = \lfloor \log_\eta(R / r_{min}) \rfloor$, there are $s_{max} + 1$ brackets, indexed by $s = s_{max}, \dots, 0$ from the most to the least aggressive. Bracket $s$ has $s + 1$ rungs, and its first rung starts
 
 ```math
-n_s = \left\lceil \frac{s_{max} + 1}{s + 1} \, \eta^s \right\rceil
+n_s = \left\lfloor \frac{s_{max} + 1}{s + 1} \right\rfloor \eta^s
 ```
 
 trials at resource $r_s = r_{min} \eta^{s_{max} - s}$. Rung $i = 1, \dots, s + 1$ then runs $\lfloor n_s \eta^{-(i-1)} \rfloor$ trials at resource $r_s \eta^{i-1}$, so every bracket ends at $r_{min} \eta^{s_{max}}$. This equals $R$ only when $R / r_{min}$ is a power of $\eta$; otherwise a warning says how far short it falls. With $k$ repetitions, every bracket runs $k$ times.
@@ -87,18 +87,18 @@ Taking a specific example where $R=9$, $r_{min}=1$, $\eta=3$, we get $s_{max} = 
 | Bracket | Rung 1              | Rung 2              | Rung 3             |
 |:--------|:--------------------|:--------------------|:-------------------|
 | $s = 2$ | 9 trials at $r = 1$ | 3 trials at $r = 3$ | 1 trial at $r = 9$ |
-| $s = 1$ | 5 trials at $r = 3$ | 1 trial at $r = 9$  |                    |
+| $s = 1$ | 3 trials at $r = 3$ | 1 trial at $r = 9$  |                    |
 | $s = 0$ | 3 trials at $r = 9$ |                     |                    |
 
-If every trial starts from scratch, the brackets spend a budget of $27$, $24$ and $27$. This information is also printed whenever a `Hyperoptimizer` is displayed:
+If every trial starts from scratch, the brackets spend a budget of $27$, $18$ and $27$. This information is also printed whenever a `Hyperoptimizer` is displayed:
 
 ```julia-repl
 julia> ho = Hyperoptimizer(f, (x=Continuous(0, 1),), Hyperband(; R=9, η=3, r_min=1))
 Hyperoptimizer with
   x [0.0, 1.0]
   resource levels: 1, 3, 9
-  trials per level: 9, 8, 5
-  total trials: 22
+  trials per level: 9, 6, 5
+  total trials: 20
   no completed trials yet
 ```
 
