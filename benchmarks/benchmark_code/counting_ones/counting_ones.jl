@@ -2,6 +2,8 @@ using BigHOPs
 using Distributions: Binomial
 using StableRNGs: StableRNG
 
+include(joinpath(@__DIR__, "..", "gp_sampler.jl"))
+
 const R_MIN = 9
 const R_MAX = 729
 const ETA = 3
@@ -38,6 +40,9 @@ function _make(name::String, target::Float64, seed::Int, ncat::Int, ncont::Int)
     plain(p) = noisy_f(p, p.r, ncat, ncont)
     name == "Random" &&
         return Hyperoptimizer(full, candidates; sampler=RandomSampler(StableRNG(seed)), n=round(Int, target))
+    name == "GP" &&
+        return Hyperoptimizer(full, candidates;
+                              sampler=gp_sampler(StableRNG(seed)), n=round(Int, target))
     name == "Hyperband" &&
         return Hyperoptimizer(Stateful(sched), candidates,
                               Hyperband(R=R_MAX, η=ETA, r_min=R_MIN, iterations=_iterations(target),
@@ -57,7 +62,7 @@ end
 
 function _run_repeat(name::String, target::Float64, repeat::Int, ncat::Int, ncont::Int)
     ho = _make(name, target, repeat, ncat, ncont)
-    elapsed = @elapsed run!(ho; executor=Serial(), show_progress=false)
+    elapsed = @elapsed run!(ho; executor=Serial())
     return _trials(ho, ncat + ncont), elapsed
 end
 
