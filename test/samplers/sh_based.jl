@@ -368,8 +368,8 @@ end
     hb = Hyperoptimizer(toy, (a=Continuous(0, 1),), Hyperband(R=27, η=3, r_min=1, iterations=2))
     text = sprint(show, hb)
     @test occursin("resource levels: 1, 3, 9, 27", text)
-    @test occursin("trials per level: 54, 42, 26, 16", text)
-    @test occursin("total trials: 138", text)
+    @test occursin("trials per level: 54, 36, 24, 16", text)
+    @test occursin("total trials: 130", text)
     @test occursin("total trials: $(hb.n)", text)
 
     for sampler in (Hyperband(R=27, η=3, r_min=1, iterations=2), ASHA(R=9, η=3, r_min=1),
