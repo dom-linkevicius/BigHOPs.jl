@@ -25,7 +25,10 @@ makedocs(;
             "General functionalities" => "general_functionalities.md",
             "Plotting" => "plotting.md",
         ],
-        # "Practical recommendations and benchmarks" => "benchmarks.md",
+        "Benchmarks" => [
+            "Benchmarks against official implementations" => "benchmarks_official.md",
+            "Algorithm comparison benchmarks" => "benchmarks_algorithms.md",
+        ],
         "Contributing" => "contributing.md",
         "Provenance" => "provenance.md",
         "References" => "references.md",
