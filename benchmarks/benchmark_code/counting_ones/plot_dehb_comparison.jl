@@ -11,7 +11,7 @@ const XLIMS = (0.015, 1e6)
 const YLIMS = (0.015, 0.5)
 const GRID = exp10.(range(-2, 6; length=160))
 
-function hpbandster_measured_regret(trials, d)
+function validation_regret(trials, d)
     curve = Vector{Float64}(undef, length(trials.r))
     incumbent_value, incumbent_r = Inf, 0
     for i in eachindex(trials.r)
@@ -41,7 +41,7 @@ function load_curves(impl)
     paths = filter(endswith(".jld2"), readdir(joinpath(RESULTS_DIR, "counting_ones_$(NCAT)cat_$(NCONT)cont_$impl"); join=true))
     rows = map(paths) do path
         trials, r_max = JLD2.load(path, "trials", "r_max")
-        on_grid(cumsum(Float64.(trials.r)) ./ r_max, hpbandster_measured_regret(trials, NCAT + NCONT))
+        on_grid(cumsum(Float64.(trials.r)) ./ r_max, validation_regret(trials, NCAT + NCONT))
     end
     return permutedims(reduce(hcat, rows))
 end
