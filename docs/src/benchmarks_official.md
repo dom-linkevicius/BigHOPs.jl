@@ -24,7 +24,7 @@ Our sampler, with the settings of the experiment code of [Awad2021](@citet), is
 DEHB(R=1458, η=3, r_min=18, iterations=477, F=0.5, crossover=0.5)
 ```
 
-which runs $10^4$ full evaluations. Version 0.1.2 of [automl/DEHB](https://github.com/automl/DEHB), the official package, is called through [PythonCall.jl](https://github.com/JuliaPy/PythonCall.jl) with the same settings and number of brackets. Each implementation is run 50 times with different seeds and evaluates the same 89,199 trials per run. The curves show the mean and its standard error.
+which runs $10^4$ full evaluations. Version 0.1.2 of [automl/DEHB](https://github.com/automl/DEHB), the official package, is called through [PythonCall.jl](https://github.com/JuliaPy/PythonCall.jl) with the same settings and number of brackets. Each implementation is run 50 times with different seeds and evaluates the same 89,199 trials per run. The left panel shows the mean and its standard error, which is the metric of choice in some papers, and the right panel shows the median and interquartile range, since a few unlucky runs can skew the mean.
 
 Our `DEHB` reaches $\rho = 0.011$ at $10^4$ full evaluations, against $\rho = 0.025$ for `automl/DEHB`. Their package departs from the paper in three places, where we follow the paper as it seemed to be the more reasonable alternative:
 
