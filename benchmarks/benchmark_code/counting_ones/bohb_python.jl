@@ -74,7 +74,7 @@ function run_theirs(repeat)
             true_regret=Float32.(pyconvert(Vector{Float64}, regret)))
 end
 
-run_ours(repeat) = first(_run_repeat("BOHB", TARGET, repeat, NCAT, NCONT))
+run_ours(repeat) = first(_run_repeat(TARGET, repeat, NCAT, NCONT))
 
 mkpath(RESULTS)
 for repeat in REPEATS
