@@ -1,6 +1,6 @@
 # Benchmarks against official implementations
 
-These benchmarks run a `BigHOPs.jl` sampler next to the official implementation from its source publication, on a problem from the original paper, aiming to provide a quick sanity check that our implementations are faithful. The code used to run them can be found [here](https://github.com/dom-linkevicius/BigHOPs.jl/tree/master/benchmarks).
+These benchmarks run a `BigHOPs.jl` sampler next to the official implementation from its source publication, on a problem from the original paper, aiming to provide a quick sanity check that our implementations are broadly faithful. The code used to run them can be found [here](https://github.com/dom-linkevicius/BigHOPs.jl/tree/master/benchmarks). 
 
 ```@raw html
 <details class="details custom-block"><summary>DEHB on Stochastic Counting Ones</summary>
