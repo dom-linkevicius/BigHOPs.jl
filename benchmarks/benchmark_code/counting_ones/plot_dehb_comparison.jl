@@ -1,14 +1,14 @@
 using CairoMakie
 using JLD2
-using Statistics: mean, std
+using Statistics: mean, median, quantile, std
 
 const RESULTS_DIR = joinpath(@__DIR__, "..", "..", "results", "dehb_comparison")
 const OUTDIR = joinpath(@__DIR__, "..", "..", "..", "docs", "src", "figures")
 const NCAT = 32
 const NCONT = 32
 const IMPLEMENTATIONS = (("ours", "Our DEHB", Makie.wong_colors()[2]), ("automl", "automl/DEHB 0.1.2", Makie.wong_colors()[5]))
-const XLIMS = (0.015, 1e6)
-const YLIMS = (0.015, 0.5)
+const XLIMS = (0.015, 1e4)
+const YLIMS = (0.01, 0.5)
 const GRID = exp10.(range(-2, 6; length=160))
 
 function validation_regret(trials, d)
@@ -52,24 +52,28 @@ standard_error(c) = std(c) / sqrt(length(c))
 
 decades = floor(Int, log10(YLIMS[1])):ceil(Int, log10(YLIMS[2]))
 bottom = YLIMS[1] / 10
-fig = Figure(size=(850, 550), fontsize=24, figure_padding=(4, 24, 4, 4))
-ax = Axis(fig[3, 1]; xlabel="cumulative budget / b_max", ylabel="validation regret", xscale=log10, yscale=log10,
-          xticks=Makie.LogTicks(-2:6), xminorticksvisible=true, xminorgridvisible=true,
-          xminorticks=[d * 10.0^e for e in -2:5 for d in 2:9],
-          yticks=Makie.LogTicks(decades), yminorticksvisible=true, yminorgridvisible=true,
-          yminorticks=[m * 10.0^e for e in decades for m in 2:9])
+fig = Figure(size=(1500, 600), fontsize=24, figure_padding=(4, 24, 4, 4))
+axes = [Axis(fig[3, col]; title=title, xlabel="cumulative budget / b_max", ylabel="validation regret", xscale=log10, yscale=log10,
+             xticks=Makie.LogTicks(-2:6), xminorticksvisible=true, xminorgridvisible=true,
+             xminorticks=[d * 10.0^e for e in -2:5 for d in 2:9],
+             yticks=Makie.LogTicks(decades), yminorticksvisible=true, yminorgridvisible=true,
+             yminorticks=[m * 10.0^e for e in decades for m in 2:9])
+        for (col, title) in enumerate(("mean and standard error", "median and interquartile range"))]
 repeats = Int[]
 for (impl, label, color) in IMPLEMENTATIONS
     curves = load_curves(impl)
     push!(repeats, size(curves, 1))
-    lines!(ax, GRID, columnwise(mean, curves, bottom); label=label, color=color)
-    band!(ax, GRID, columnwise(c -> mean(c) - standard_error(c), curves, bottom), columnwise(c -> mean(c) + standard_error(c), curves, bottom); color=(color, 0.15))
+    lines!(axes[1], GRID, columnwise(mean, curves, bottom); label=label, color=color)
+    band!(axes[1], GRID, columnwise(c -> mean(c) - standard_error(c), curves, bottom), columnwise(c -> mean(c) + standard_error(c), curves, bottom); color=(color, 0.15))
+    lines!(axes[2], GRID, columnwise(median, curves, bottom); color=color)
+    band!(axes[2], GRID, columnwise(c -> quantile(c, 0.25), curves, bottom), columnwise(c -> quantile(c, 0.75), curves, bottom); color=(color, 0.15))
 end
-ax.title = "$(minimum(repeats)) repeats"
-xlims!(ax, XLIMS...)
-ylims!(ax, YLIMS...)
-Legend(fig[2, 1], ax; orientation=:horizontal, framevisible=false, tellwidth=false)
-Label(fig[1, 1], "Stochastic Counting Ones, $NCAT categorical + $NCONT continuous"; font=:bold, fontsize=24, tellwidth=false)
+for ax in axes
+    xlims!(ax, XLIMS...)
+    ylims!(ax, YLIMS...)
+end
+Legend(fig[2, 1:2], axes[1]; orientation=:horizontal, framevisible=false, tellwidth=false)
+Label(fig[1, 1:2], "Stochastic Counting Ones, $NCAT categorical + $NCONT continuous ($(minimum(repeats)) repeats)"; font=:bold, fontsize=24, tellwidth=false)
 mkpath(OUTDIR)
 path = joinpath(OUTDIR, "counting_ones_$(NCAT + NCONT)d_dehb_comparison.png")
 save(path, fig)
