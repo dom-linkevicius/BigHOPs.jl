@@ -14,7 +14,7 @@ hero:
       link: /samplers
     - theme: alt
       text: Benchmarks
-      link: /benchmarks
+      link: /benchmarks_official
     - theme: alt
       text: View on GitHub
       link: https://github.com/dom-linkevicius/BigHOPs.jl
@@ -24,8 +24,8 @@ features:
     details: Any sampler runs with any executor. Pick random, quasi-random, Gaussian-process or successive-halving samplers, and run them serially, on threads or on a cluster.
     link: /introduction
   - title: Benchmarked samplers
-    details: The samplers are benchmarked and, where possible, compared with the literature to check that their performance matches, with practical recommendations on which to pick.
-    link: /benchmarks
+    details: Samplers are compared with their official implementations on problems from the original papers, to check that they are broadly faithful. In addition, we are working on cross-sampler benchmarks, comparing the samplers on a suite of different problems.
+    link: /benchmarks_official
   - title: Convenience
     details: Checkpointing, clean stopping, time limits, failure tracking, stateful objectives and summary plots.
     link: /general_functionalities
