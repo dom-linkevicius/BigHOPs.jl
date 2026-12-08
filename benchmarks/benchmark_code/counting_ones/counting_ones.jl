@@ -2,8 +2,6 @@ using BigHOPs
 using Distributions: Binomial
 using StableRNGs: StableRNG
 
-include(joinpath(@__DIR__, "..", "gp_sampler.jl"))
-
 const R_MIN = 9
 const R_MAX = 729
 const ETA = 3
@@ -33,25 +31,11 @@ end
 const ITERATION_BUDGET = _iteration_budget()
 _iterations(target) = max(1, ceil(Int, target / (ITERATION_BUDGET / R_MAX)))
 
-function _make(name::String, target::Float64, seed::Int, ncat::Int, ncont::Int)
+function _make(target::Float64, seed::Int, ncat::Int, ncont::Int)
     candidates = counting_ones_candidates(ncat, ncont)
-    full(p) = noisy_f(p, R_MAX, ncat, ncont)
     sched(p; pre_artefact=nothing) = (noisy_f(p, p.r, ncat, ncont), nothing)
-    plain(p) = noisy_f(p, p.r, ncat, ncont)
-    name == "Random" &&
-        return Hyperoptimizer(full, candidates; sampler=RandomSampler(StableRNG(seed)), n=round(Int, target))
-    name == "GP" &&
-        return Hyperoptimizer(full, candidates;
-                              sampler=gp_sampler(StableRNG(seed)), n=round(Int, target))
-    name == "Hyperband" &&
-        return Hyperoptimizer(Stateful(sched), candidates,
-                              Hyperband(R=R_MAX, η=ETA, r_min=R_MIN, iterations=_iterations(target),
-                                        inner=RandomSampler(StableRNG(seed))))
-    name == "BOHB" &&
-        return Hyperoptimizer(Stateful(sched), candidates,
-                              BOHB(R=R_MAX, η=ETA, r_min=R_MIN, iterations=_iterations(target), rng=StableRNG(seed)))
-    return Hyperoptimizer(plain, candidates,
-                          DEHB(R=R_MAX, η=ETA, r_min=R_MIN, iterations=_iterations(target), rng=StableRNG(seed)))
+    return Hyperoptimizer(Stateful(sched), candidates,
+                          BOHB(R=R_MAX, η=ETA, r_min=R_MIN, iterations=_iterations(target), rng=StableRNG(seed)))
 end
 
 function _trials(ho, d::Int)
@@ -60,18 +44,8 @@ function _trials(ho, d::Int)
             true_regret=Float32[true_regret(e.params, d) for e in told])
 end
 
-function _run_repeat(name::String, target::Float64, repeat::Int, ncat::Int, ncont::Int)
-    ho = _make(name, target, repeat, ncat, ncont)
+function _run_repeat(target::Float64, repeat::Int, ncat::Int, ncont::Int)
+    ho = _make(target, repeat, ncat, ncont)
     elapsed = @elapsed run!(ho; executor=Serial())
     return _trials(ho, ncat + ncont), elapsed
-end
-
-function run_task(task)
-    (; sampler, target, repeat, ncat, ncont) = task
-    trials, elapsed = _run_repeat(sampler, target, repeat, ncat, ncont)
-    println("$sampler repeat=$repeat  $(round(elapsed; digits=1))s  trials=$(length(trials.r))  " *
-            "budget/b_max=$(round(sum(Float64, trials.r) / R_MAX; digits=1))  " *
-            "best measured regret=$(round((minimum(trials.value) + ncat + ncont) / (ncat + ncont); digits=5))")
-    flush(stdout)
-    return (; ncat, ncont, target, r_max=R_MAX, trials)
 end
