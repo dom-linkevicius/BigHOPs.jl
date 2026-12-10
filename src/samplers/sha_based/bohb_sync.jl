@@ -69,12 +69,12 @@ samples from the good density, with bandwidths widened by `b_w` except on `Nomin
 the highest ratio of good to bad density. `N_min` defaults to the number of hyperparameters
 plus one, and anything lower throws an `ArgumentError`.
 """
-const BOHB = SuccessiveHalving{true,<:BOHBSampler}
+const BOHB = SuccessiveHalving{:hyperband,<:BOHBSampler}
 
-SuccessiveHalving{true,<:BOHBSampler}(; R::Int, η::Int=3, r_min::Int=1, iterations::Int=1, ρ::Real=1 / 3,
-                                       q::Real=0.15, N_s::Int=64, N_min::Union{Nothing,Int}=nothing, b_w::Real=3,
-                                       min_bandwidth::Real=1e-3, rng::Random.AbstractRNG=StableRNG(1)) =
-    SuccessiveHalving{true}(; R=R, η=η, r_min=r_min, iterations=iterations,
+SuccessiveHalving{:hyperband,<:BOHBSampler}(; R::Int, η::Int=3, r_min::Int=1, iterations::Int=1, ρ::Real=1 / 3,
+                                             q::Real=0.15, N_s::Int=64, N_min::Union{Nothing,Int}=nothing, b_w::Real=3,
+                                             min_bandwidth::Real=1e-3, rng::Random.AbstractRNG=StableRNG(1)) =
+    SuccessiveHalving{:hyperband}(;R=R, η=η, r_min=r_min, iterations=iterations,
                             inner=BOHBSampler(; ρ=ρ, q=q, N_s=N_s, N_min=N_min, b_w=b_w,
                                               min_bandwidth=min_bandwidth, rng=rng))
 

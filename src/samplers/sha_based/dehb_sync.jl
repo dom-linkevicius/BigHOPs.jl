@@ -39,11 +39,11 @@ from the level below unchanged; in later iterations every trial is evolved from 
 Every trial trains from scratch: a `Stateful` objective never receives a `pre_artefact` 
 and only has its `post_artefact` recorded.
 """
-const DEHB = SuccessiveHalving{true,<:DEHBSampler}
+const DEHB = SuccessiveHalving{:hyperband,<:DEHBSampler}
 
-SuccessiveHalving{true,<:DEHBSampler}(; R::Int, η::Int=3, r_min::Int=1, iterations::Int=1, F::Real=0.5,
-                                       crossover::Real=0.5, rng::Random.AbstractRNG=StableRNG(1)) =
-    SuccessiveHalving{true}(; R=R, η=η, r_min=r_min, iterations=iterations,
+SuccessiveHalving{:hyperband,<:DEHBSampler}(; R::Int, η::Int=3, r_min::Int=1, iterations::Int=1, F::Real=0.5,
+                                             crossover::Real=0.5, rng::Random.AbstractRNG=StableRNG(1)) =
+    SuccessiveHalving{:hyperband}(;R=R, η=η, r_min=r_min, iterations=iterations,
                             inner=DEHBSampler(; F=F, crossover=crossover, rng=rng))
 
 _check_objective(s::DEHB, objective) = objective isa Stateful && @warn "$(typeof(s)) with a Stateful objective: DEHB never sets pre_artefact, so every trial trains from scratch; Stateful only records post_artefact"

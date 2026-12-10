@@ -1,4 +1,4 @@
-const SHAsync = SuccessiveHalving{false}
+const SHASHA = SuccessiveHalving{:asha}
 
 """
     ASHA(; R, η=3, r_min=1, budget=nothing, inner=RandomSampler())
@@ -10,19 +10,19 @@ among the top `1/η` completed in its rung, trying the highest rung first; if th
 `inner` draws a new configuration at `r_min`. The search stops after the `n` trials given to
 `Hyperoptimizer`, or once the trials' resource levels add up to `budget`.
 """
-const ASHA = SuccessiveHalving{false,<:Union{RandomSampler,SobolSampler}}
+const ASHA = SuccessiveHalving{:asha,<:Union{RandomSampler,SobolSampler}}
 
-SuccessiveHalving{false,<:Union{RandomSampler,SobolSampler}}(; R::Int, η::Int=3, r_min::Int=1, budget::Union{Int,Nothing}=nothing,
+SuccessiveHalving{:asha,<:Union{RandomSampler,SobolSampler}}(; R::Int, η::Int=3, r_min::Int=1, budget::Union{Int,Nothing}=nothing,
                                                             inner::Union{RandomSampler,SobolSampler}=RandomSampler()) =
-    SuccessiveHalving{false}(; R=R, η=η, r_min=r_min, budget=budget, inner=inner)
+    SuccessiveHalving{:asha}(; R=R, η=η, r_min=r_min, budget=budget, inner=inner)
 
-function _make_bracket(s::SHAsync, iteration::Int, bracket::Int)
+function _make_bracket(s::SHASHA, iteration::Int, bracket::Int)
     rungs = [ActiveRung(rung, typemax(Int), _resource(s.R, s.r_min, s.η, bracket, rung), Int[])
              for rung in 1:_n_rungs(s.R, s.r_min, s.η, bracket)]
     return ActiveBracket(iteration, bracket, rungs)
 end
 
-function _bracket_decision(s::SHAsync, bracket::ActiveBracket, runs)
+function _bracket_decision(s::SHASHA, bracket::ActiveBracket, runs)
     n_rungs = length(bracket.rungs)
     for rung in (n_rungs-1):-1:1
         promoted = _promoted_ids(runs, bracket.rungs[rung+1])
@@ -34,5 +34,5 @@ function _bracket_decision(s::SHAsync, bracket::ActiveBracket, runs)
     return _draw(bracket, bracket.rungs[1])
 end
 
-on_tell!(::SHAsync, runs, entry) = nothing
-exhausted(s::SHAsync, ho) = s.budget !== nothing && sum(e -> e.params.r, ho.runs; init=0) >= s.budget
+on_tell!(::SHASHA, runs, entry) = nothing
+exhausted(s::SHASHA, ho) = s.budget !== nothing && sum(e -> e.params.r, ho.runs; init=0) >= s.budget
