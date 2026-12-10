@@ -1,5 +1,3 @@
-const SHASHA = SuccessiveHalving{:asha}
-
 """
     ASHA(; R, η=3, r_min=1, budget=nothing, inner=RandomSampler())
 
@@ -16,13 +14,13 @@ SuccessiveHalving{:asha,<:Union{RandomSampler,SobolSampler}}(; R::Int, η::Int=3
                                                             inner::Union{RandomSampler,SobolSampler}=RandomSampler()) =
     SuccessiveHalving{:asha}(; R=R, η=η, r_min=r_min, budget=budget, inner=inner)
 
-function _make_bracket(s::SHASHA, iteration::Int, bracket::Int)
+function _make_bracket(s::ASHA, iteration::Int, bracket::Int)
     rungs = [ActiveRung(rung, typemax(Int), _resource(s.R, s.r_min, s.η, bracket, rung), Int[])
              for rung in 1:_n_rungs(s.R, s.r_min, s.η, bracket)]
     return ActiveBracket(iteration, bracket, rungs)
 end
 
-function _bracket_decision(s::SHASHA, bracket::ActiveBracket, runs)
+function _bracket_decision(s::ASHA, bracket::ActiveBracket, runs)
     n_rungs = length(bracket.rungs)
     for rung in (n_rungs-1):-1:1
         promoted = _promoted_ids(runs, bracket.rungs[rung+1])
@@ -34,5 +32,5 @@ function _bracket_decision(s::SHASHA, bracket::ActiveBracket, runs)
     return _draw(bracket, bracket.rungs[1])
 end
 
-on_tell!(::SHASHA, runs, entry) = nothing
-exhausted(s::SHASHA, ho) = s.budget !== nothing && sum(e -> e.params.r, ho.runs; init=0) >= s.budget
+on_tell!(::ASHA, runs, entry) = nothing
+exhausted(s::ASHA, ho) = s.budget !== nothing && sum(e -> e.params.r, ho.runs; init=0) >= s.budget
