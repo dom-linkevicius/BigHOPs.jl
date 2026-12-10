@@ -1,70 +1,64 @@
-const SHAsync = SuccessiveHalving{false}
-
 """
-    ASHA(; R, η=3, r_min=1, iterations=1, inner=RandomSampler())
+    ASHA(; R, η=3, r_min=1, budget=nothing, inner=RandomSampler())
 
-Asynchronous `Hyperband`, with the same schedule and arguments: a trial is promoted as soon as it is among the best `1/η` completed so far in its rung, instead of waiting for the rung to finish (Li et al., 2020, https://doi.org/10.48550/arXiv.1810.05934). This keeps workers busy under `Threaded` or `DistributedQueue`.
+Asynchronous successive halving (Li et al., 2020, https://doi.org/10.48550/arXiv.1810.05934):
+one bracket with rungs at resource levels `r_min`, `η r_min`, … up to `R`, which grows for as
+long as the search runs. Each new trial promotes the best trial that has not been promoted yet
+among the top `1/η` completed in its rung, trying the highest rung first; if there is none,
+`inner` draws a new configuration at `r_min`. The search stops after the `n` trials given to
+`Hyperoptimizer`, or once the trials' resource levels add up to `budget`.
 """
-const ASHA = SuccessiveHalving{false,<:BasicSamplers}
-
-SuccessiveHalving{false,<:BasicSamplers}(; R::Int, η::Int=3, r_min::Int=1, iterations::Int=1,
-                                         inner::BasicSamplers=RandomSampler()) =
-    SuccessiveHalving{false}(; R=R, η=η, r_min=r_min, iterations=iterations, inner=inner)
-
-_n_promotable(s::SHAsync, runs, bracket::ActiveBracket, rung::Int) =
-    min(floor(Int, length(_told_sorted(runs, bracket.rungs[rung])) / s.η), bracket.rungs[rung+1].capacity)
-
-function _bracket_decision(s::SHAsync, bracket::ActiveBracket, runs)
-    n_rungs = length(bracket.rungs)
-    for rung in (n_rungs-1):-1:1
-        promoted = _promoted_ids(runs, bracket.rungs[rung+1])
-        if length(promoted) < _n_promotable(s, runs, bracket, rung)
-            told = _told_sorted(runs, bracket.rungs[rung])
-            id, _ = first(t for t in told if first(t) ∉ promoted)
-            return _promote(bracket, bracket.rungs[rung], id)
-        end
-    end
-    _dispatched_count(bracket.rungs[1]) < bracket.rungs[1].capacity && return _draw(bracket, bracket.rungs[1])
-    any(rung -> _pending_count(runs, rung) > 0, bracket.rungs) && return _wait()
-    return _exhausted()
+struct ASHA{S<:Union{RandomSampler,SobolSampler}} <: Sampler
+    R::Int
+    r_min::Int
+    η::Int
+    budget::Union{Int,Nothing}
+    inner::S
+    rungs::Vector{ActiveRung}
 end
 
-function _bracket_has_room(s::SHAsync, bracket::ActiveBracket, runs)
-    _dispatched_count(bracket.rungs[1]) < bracket.rungs[1].capacity && return true
-    return any(rung -> length(_promoted_ids(runs, bracket.rungs[rung+1])) < _n_promotable(s, runs, bracket, rung),
-               1:(length(bracket.rungs)-1))
+_asha_rungs(R::Int, r_min::Int, η::Int) =
+    [ActiveRung(rung, typemax(Int), _resource(R, r_min, η, 1, rung), Int[]) for rung in 1:(_smax(R, r_min, η)+1)]
+
+function ASHA(; R::Int, η::Int=3, r_min::Int=1, budget::Union{Int,Nothing}=nothing,
+              inner::Union{RandomSampler,SobolSampler}=RandomSampler())
+    R > 0 || throw(ArgumentError("R must be positive, got $R"))
+    η > 1 || throw(ArgumentError("η must be greater than 1, got $η"))
+    r_min > 0 || throw(ArgumentError("r_min must be positive, got $r_min"))
+    r_min <= R || throw(ArgumentError("r_min must be <= R, got r_min=$r_min, R=$R"))
+    budget === nothing || budget > 0 || throw(ArgumentError("budget must be positive, got $budget"))
+    r_top = r_min * η^_smax(R, r_min, η)
+    r_top == R || @warn "ASHA: the top resource level reached is $r_top, short of the requested R=$R -- the rungs only land exactly on R when R/r_min is an exact power of η"
+    return ASHA(R, r_min, η, budget, inner, _asha_rungs(R, r_min, η))
 end
 
-function _rung_resolved(s::SHAsync, runs, bracket::ActiveBracket, rung::Int)
-    dispatch_final = if _dispatched_count(bracket.rungs[rung]) == bracket.rungs[rung].capacity
-        true
-    elseif rung == 1
-        false
-    else
-        _rung_resolved(s, runs, bracket, rung - 1) &&
-            _dispatched_count(bracket.rungs[rung]) == _n_promotable(s, runs, bracket, rung - 1)
+function _get_job(s::ASHA, runs)
+    for rung in (length(s.rungs)-1):-1:1
+        promoted = _promoted_ids(runs, s.rungs[rung+1])
+        told = _told_sorted(runs, s.rungs[rung])
+        promotable = [id for (id, _) in first(told, length(told) ÷ s.η) if id ∉ promoted]
+        isempty(promotable) || return rung + 1, first(promotable)
     end
-    return dispatch_final && _pending_count(runs, bracket.rungs[rung]) == 0
+    return 1, nothing
 end
 
-function on_tell!(s::SHAsync, runs, entry)
-    bracket = _bracket_of(s, entry)
-    n_rungs = length(bracket.rungs)
-
-    if all(rung -> _pending_count(runs, rung) == 0, bracket.rungs) && !_bracket_has_room(s, bracket, runs)
-        total_capacity = sum(rung.capacity for rung in bracket.rungs)
-        total_dispatched = sum(_dispatched_count(rung) for rung in bracket.rungs)
-        total_dispatched < total_capacity && @warn "$(typeof(s)): $(_label(bracket)) stalled at $total_dispatched/$total_capacity trials dispatched -- no rung can accept more"
-    end
-
-    resolved_before = false
-    for rung in entry.metadata[:rung]:n_rungs
-        if _rung_resolved(s, runs, bracket, rung)
-            resolved_before || _rung_has_failure(runs, bracket.rungs[rung]) && @warn "$(typeof(s)): rung $rung of $(_label(bracket)) completed with at least one failed trial"
-        end
-        rung == n_rungs && break
-        resolved_before = _dispatched_count(bracket.rungs[rung+1]) == bracket.rungs[rung+1].capacity ||
-                          (resolved_before && _dispatched_count(bracket.rungs[rung+1]) == _n_promotable(s, runs, bracket, rung))
-    end
-    return nothing
+function (s::ASHA)(candidates, runs)
+    _, promoted_from = _get_job(s, runs)
+    promoted_from === nothing && return s.inner(candidates, runs)
+    return copy(runs[promoted_from].unit_params)
 end
+
+function create_run_entry(s::ASHA, ho, id, params, unit_params)
+    rung, promoted_from = _get_job(s, ho.runs)
+    push!(s.rungs[rung].ids, id)
+    params = _add_r(params, s.rungs[rung].resource)
+    promoted_from === nothing && return RunEntry(id, params, unit_params, Dict{Symbol,Any}(:rung => rung))
+    metadata = Dict{Symbol,Any}(:rung => rung, :promoted_from => promoted_from)
+    return RunEntry(id, params, unit_params, metadata; pre_artefact=ho.runs[promoted_from].post_artefact)
+end
+
+on_tell!(::ASHA, runs, entry) = nothing
+init(s::ASHA, candidates, n) =
+    ASHA(s.R, s.r_min, s.η, s.budget, init(s.inner, candidates, n), _asha_rungs(s.R, s.r_min, s.η))
+exhausted(s::ASHA, ho) = s.budget !== nothing && sum(e -> e.params.r, ho.runs; init=0) >= s.budget
+blocked(::ASHA, ho) = false

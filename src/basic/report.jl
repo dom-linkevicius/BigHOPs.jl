@@ -53,6 +53,7 @@ function _show_schedule(io::IO, s::SuccessiveHalving)
     println(io, "  trials per level: " * join(_trials_per_level(s), ", "))
     println(io, "  total trials: $(_total_trials(s))")
 end
+_show_schedule(io::IO, s::ASHA) = println(io, "  resource levels: " * join((rung.resource for rung in s.rungs), ", "))
 
 function Base.show(io::IO, ho::Hyperoptimizer)
     println(io, "Hyperoptimizer with")
