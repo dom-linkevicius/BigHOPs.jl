@@ -50,14 +50,18 @@ function Hyperoptimizer(objective, candidates::NamedTuple, sampler::SuccessiveHa
 end
 
 """
-    Hyperoptimizer(objective, candidates::NamedTuple, sampler::ASHA; n::Int)
+    Hyperoptimizer(objective, candidates::NamedTuple, sampler::ASHA; budget::Int)
 
-Set up a search of at most `n` trials with `ASHA`. `objective` receives the resource level as `x.r`, so `:r` cannot be a candidate name.
+Set up a search with `ASHA` that stops once its trials' resource levels add up to `budget` times `R`. `objective` receives the resource level as `x.r`, so `:r` cannot be a candidate name.
 """
-function Hyperoptimizer(objective, candidates::NamedTuple, sampler::ASHA; n::Int)
+function Hyperoptimizer(objective, candidates::NamedTuple, sampler::ASHA; budget::Int)
+    budget > 0 || throw(ArgumentError("Hyperoptimizer: budget must be positive, got $budget"))
     haskey(candidates, :r) &&
         throw(ArgumentError("Hyperoptimizer: `:r` is reserved for $(typeof(sampler))'s resource level -- rename your `:r` candidate"))
     _check_objective(sampler, objective)
+    sampler = typeof(sampler)(sampler.R, sampler.r_min, sampler.η, sampler.iterations, budget, sampler.inner,
+                              ActiveBracket[], Ref(1), Ref(0))
+    n = cld(budget * sampler.R, sampler.r_min)
     return Hyperoptimizer(objective, candidates; sampler=sampler, n=n)
 end
 

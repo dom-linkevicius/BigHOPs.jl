@@ -17,12 +17,11 @@
     @test_throws ArgumentError ASHA(R=9, η=1, r_min=1)
     @test_throws ArgumentError ASHA(R=9, η=3, r_min=0)
     @test_throws ArgumentError ASHA(R=1, η=3, r_min=9)
-    @test_throws ArgumentError ASHA(R=9, η=3, r_min=1, budget=0)
     @test_throws TypeError ASHA(R=9, η=3, r_min=1, inner=LHSampler())
     @test_logs (:warn, r"short of the requested R=10") ASHA(R=10, η=3, r_min=1)
 
     ASHA(R=9, η=3, r_min=9)
-    ASHA(R=9, η=3, r_min=1, budget=20, inner=SobolSampler())
+    ASHA(R=9, η=3, r_min=1, inner=SobolSampler())
 end
 
 @testset "Hyperband/ASHA construction and basic run" begin
@@ -32,10 +31,10 @@ end
     candidates = (a=Continuous(0, 10), b=Continuous(0, 5))
 
     for ho in (Hyperoptimizer(toy, candidates, Hyperband(R=81, η=3, r_min=1)),
-               Hyperoptimizer(toy, candidates, ASHA(R=81, η=3, r_min=1); n=200))
+               Hyperoptimizer(toy, candidates, ASHA(R=81, η=3, r_min=1); budget=8))
         run!(ho; show_progress=false)
-        @test ho.n == length(ho.runs)
-        @test length(ho.completed) == ho.n
+        @test BigHOPs.reached_target(ho) || BigHOPs.exhausted(ho.sampler, ho)
+        @test length(ho.completed) == length(ho.runs)
         @test ho.status == BigHOPs.Finished
 
         @test :r ∉ ho.params
@@ -67,7 +66,7 @@ end
     candidates = (a=Nominal([0.0, 1.0, 2.0]), b=Nominal([0.0, 1.0]))
 
     for ho in (Hyperoptimizer(Stateful(stateful_obj), candidates, Hyperband(R=27, η=3, r_min=1)),
-               Hyperoptimizer(Stateful(stateful_obj), candidates, ASHA(R=27, η=3, r_min=1); n=60))
+               Hyperoptimizer(Stateful(stateful_obj), candidates, ASHA(R=27, η=3, r_min=1); budget=6))
         call_id[] = 0
         run!(ho; show_progress=false)
 
@@ -99,24 +98,25 @@ end
     @test_logs (:warn, r"non-Stateful") match_mode = :any Hyperoptimizer(p -> p.a, (a=Nominal([1]),), Hyperband(R=9, η=3, r_min=1))
     @test_logs min_level = Logging.Warn Hyperoptimizer(stateful, (a=Nominal([1]),), Hyperband(R=9, η=3, r_min=1))
     @test_logs min_level = Logging.Warn Hyperoptimizer(nothing, (a=Nominal([1]),), Hyperband(R=9, η=3, r_min=1))
-    @test_logs (:warn, r"non-Stateful") match_mode = :any Hyperoptimizer(p -> p.a, (a=Nominal([1]),), ASHA(R=9, η=3, r_min=1); n=5)
-    @test_logs min_level = Logging.Warn Hyperoptimizer(stateful, (a=Nominal([1]),), ASHA(R=9, η=3, r_min=1); n=5)
-    @test_logs min_level = Logging.Warn Hyperoptimizer(nothing, (a=Nominal([1]),), ASHA(R=9, η=3, r_min=1); n=5)
+    @test_logs (:warn, r"non-Stateful") match_mode = :any Hyperoptimizer(p -> p.a, (a=Nominal([1]),), ASHA(R=9, η=3, r_min=1); budget=1)
+    @test_logs min_level = Logging.Warn Hyperoptimizer(stateful, (a=Nominal([1]),), ASHA(R=9, η=3, r_min=1); budget=1)
+    @test_logs min_level = Logging.Warn Hyperoptimizer(nothing, (a=Nominal([1]),), ASHA(R=9, η=3, r_min=1); budget=1)
 end
 
 @testset "Hyperband/ASHA reserved :r, explicit n, and failure handling" begin
-    @info "Testing Hyperband/ASHA reserved :r name, explicit-n rejection, required ASHA n, and NaN/failure exclusion"
+    @info "Testing Hyperband/ASHA reserved :r name, explicit-n rejection, required ASHA budget, and NaN/failure exclusion"
 
     @test_throws ArgumentError Hyperoptimizer(p -> p.a, (r=Nominal([1]), a=Nominal([1])), Hyperband(R=9, η=3, r_min=1))
-    @test_throws ArgumentError Hyperoptimizer(p -> p.a, (r=Nominal([1]), a=Nominal([1])), ASHA(R=9, η=3, r_min=1); n=5)
+    @test_throws ArgumentError Hyperoptimizer(p -> p.a, (r=Nominal([1]), a=Nominal([1])), ASHA(R=9, η=3, r_min=1); budget=1)
 
     @test_throws MethodError Hyperoptimizer(p -> p.a, (a=Nominal([1]),), Hyperband(R=9, η=3, r_min=1); n=5)
     @test_throws UndefKeywordError Hyperoptimizer(p -> p.a, (a=Nominal([1]),), ASHA(R=9, η=3, r_min=1))
+    @test_throws ArgumentError Hyperoptimizer(p -> p.a, (a=Nominal([1]),), ASHA(R=9, η=3, r_min=1); budget=0)
 
     n_calls = Ref(0)
     global hb_flaky(p) = (n_calls[] += 1; n_calls[] % 5 == 0 ? NaN : p.a + 1.0 / p.r)
     for ho in (Hyperoptimizer(hb_flaky, (a=Nominal([1, 2, 3, 4, 5]),), Hyperband(R=9, η=3, r_min=1)),
-               Hyperoptimizer(hb_flaky, (a=Nominal([1, 2, 3, 4, 5]),), ASHA(R=9, η=3, r_min=1); n=30))
+               Hyperoptimizer(hb_flaky, (a=Nominal([1, 2, 3, 4, 5]),), ASHA(R=9, η=3, r_min=1); budget=7))
         n_calls[] = 0
         @test_logs (:warn, r"NaN") match_mode = :any run!(ho; show_progress=false)
         n_failed = count(e -> e.status == BigHOPs.Failed, ho.runs)
@@ -125,25 +125,16 @@ end
     end
 end
 
-@testset "Hyperband is a FixedPlanSampler, ASHA is not" begin
-    @info "Testing Hyperband is a FixedPlanSampler (no settarget!) and ASHA continues after settarget!"
+@testset "Hyperband/ASHA are FixedPlanSamplers" begin
+    @info "Testing Hyperband/ASHA are FixedPlanSamplers (fixed one-pass plan, no settarget!/resume)"
 
-    sampler = Hyperband(R=9, η=3, r_min=1)
-    @test sampler isa BigHOPs.FixedPlanSampler
-    ho = Hyperoptimizer(p -> p.a, (a=Nominal([1, 2, 3]),), sampler)
-    run!(ho; show_progress=false)
-    @test ho.status == BigHOPs.Finished
-    @test_throws ArgumentError settarget!(ho, ho.n + 10)
-
-    sampler = ASHA(R=9, η=3, r_min=1)
-    @test !(sampler isa BigHOPs.FixedPlanSampler)
-    ho = Hyperoptimizer(Stateful((p; pre_artefact=nothing) -> (p.a + 1.0 / p.r, nothing)), (a=Continuous(0, 1),), sampler; n=10)
-    run!(ho; show_progress=false)
-    @test length(ho.runs) == 10
-    settarget!(ho, 20)
-    run!(ho; show_progress=false)
-    @test length(ho.runs) == 20
-    @test length(ho.completed) == 20
+    for ho in (Hyperoptimizer(p -> p.a, (a=Nominal([1, 2, 3]),), Hyperband(R=9, η=3, r_min=1)),
+               Hyperoptimizer(p -> p.a, (a=Nominal([1, 2, 3]),), ASHA(R=9, η=3, r_min=1); budget=2))
+        @test ho.sampler isa BigHOPs.FixedPlanSampler
+        run!(ho; show_progress=false)
+        @test ho.status == BigHOPs.Finished
+        @test_throws ArgumentError settarget!(ho, ho.n + 10)
+    end
 end
 
 @testset "Hyperband multi-iteration schedules" begin
@@ -181,13 +172,13 @@ end
 
     candidates = (a=Continuous(0, 10), b=Continuous(0, 5))
     for ho in (Hyperoptimizer(toy, candidates, Hyperband(R=81, η=3, r_min=1)),
-               Hyperoptimizer(toy, candidates, ASHA(R=81, η=3, r_min=1); n=200))
+               Hyperoptimizer(toy, candidates, ASHA(R=81, η=3, r_min=1); budget=8))
         run!(ho; executor=Threaded(8), show_progress=false)
-        @test length(ho.runs) == ho.n
-        @test length(ho.completed) == ho.n
+        @test BigHOPs.reached_target(ho) || BigHOPs.exhausted(ho.sampler, ho)
+        @test length(ho.completed) == length(ho.runs)
         @test ho.n_pending == 0
         @test ho.status == BigHOPs.Finished
-        @test sort([e.id for e in ho.runs]) == collect(1:ho.n)
+        @test sort([e.id for e in ho.runs]) == collect(1:length(ho.runs))
     end
 end
 
@@ -239,13 +230,13 @@ end
     try
         candidates = (a=Continuous(0, 10), b=Continuous(0, 5))
         for ho in (Hyperoptimizer(sh_dq_toy, candidates, Hyperband(R=9, η=3, r_min=1)),
-                   Hyperoptimizer(sh_dq_toy, candidates, ASHA(R=9, η=3, r_min=1); n=20))
+                   Hyperoptimizer(sh_dq_toy, candidates, ASHA(R=9, η=3, r_min=1); budget=4))
             run!(ho; executor=DistributedQueue(3; spawn_worker=sh_dq_spawn_worker, setup_worker=sh_dq_setup_worker), show_progress=false)
-            @test length(ho.runs) == ho.n
-            @test length(ho.completed) == ho.n
+            @test BigHOPs.reached_target(ho) || BigHOPs.exhausted(ho.sampler, ho)
+            @test length(ho.completed) == length(ho.runs)
             @test ho.n_pending == 0
             @test ho.status == BigHOPs.Finished
-            @test sort([e.id for e in ho.runs]) == collect(1:ho.n)
+            @test sort([e.id for e in ho.runs]) == collect(1:length(ho.runs))
         end
     finally
         rmprocs(filter(!=(1), workers()))
@@ -333,8 +324,8 @@ end
 @testset "ASHA promotes as in Algorithm 2 of Li et al. (2020)" begin
     @info "Testing ASHA promotes the best unpromoted trial in a rung's top 1/η, highest rung first, and draws otherwise"
 
-    ho = Hyperoptimizer(nothing, (a=Continuous(0, 1),), ASHA(R=9, η=3, r_min=1); n=100)
-    a = [BigHOPs.ask!(ho) for _ in 1:3]
+    ho = Hyperoptimizer(nothing, (a=Continuous(0, 1),), ASHA(R=9, η=3, r_min=1); budget=100)
+    a =[BigHOPs.ask!(ho) for _ in 1:3]
     @test all(e -> e.metadata[:rung] == 1 && e.params.r == 1 && !haskey(e.metadata, :promoted_from), a)
     foreach((e, v) -> BigHOPs.tell!(ho, e, v), a, (3.0, 2.0, 1.0))
 
@@ -362,24 +353,21 @@ end
     @test !BigHOPs.blocked(ho.sampler, ho)
 end
 
-@testset "ASHA stops at its trial count or its resource budget" begin
-    @info "Testing ASHA stops after n trials or once the trials' resource levels reach budget"
+@testset "ASHA stops at its resource budget" begin
+    @info "Testing ASHA stops once the trials' resource levels reach budget times R"
 
     toy = Stateful((p; pre_artefact=nothing) -> (p.a + 1.0 / p.r, nothing))
 
-    ho = Hyperoptimizer(toy, (a=Continuous(0, 1),), ASHA(R=9, η=3, r_min=1, budget=30); n=1000)
-    run!(ho; show_progress=false)
-    spent = sum(e -> e.params.r, ho.runs)
-    @test spent >= 30
-    @test spent - ho.runs[end].params.r < 30
-    @test length(ho.runs) < 1000
-    @test BigHOPs.exhausted(ho.sampler, ho)
-
-    ho = Hyperoptimizer(toy, (a=Continuous(0, 1),), ASHA(R=9, η=3, r_min=1, budget=1000, inner=SobolSampler()); n=25)
-    run!(ho; show_progress=false)
-    @test length(ho.runs) == 25
-    @test length(ho.completed) == 25
-    @test !BigHOPs.exhausted(ho.sampler, ho)
+    for inner in (RandomSampler(), SobolSampler())
+        ho = Hyperoptimizer(toy, (a=Continuous(0, 1),), ASHA(R=9, η=3, r_min=1, inner=inner); budget=4)
+        run!(ho; show_progress=false)
+        spent = sum(e -> e.params.r, ho.runs)
+        @test spent >= 36
+        @test spent - ho.runs[end].params.r < 36
+        @test length(ho.runs) < ho.n
+        @test length(ho.completed) == length(ho.runs)
+        @test BigHOPs.exhausted(ho.sampler, ho)
+    end
 end
 
 @testset "SuccessiveHalving show reports its schedule" begin
@@ -399,7 +387,7 @@ end
         @test length(BigHOPs._trials_per_level(sampler)) == BigHOPs._smax(sampler.R, sampler.r_min, sampler.η) + 1
     end
 
-    asha = sprint(show, Hyperoptimizer(toy, (a=Continuous(0, 1),), ASHA(R=9, η=3, r_min=1); n=5))
+    asha = sprint(show, Hyperoptimizer(toy, (a=Continuous(0, 1),), ASHA(R=9, η=3, r_min=1); budget=5))
     @test occursin("resource levels: 1, 3, 9", asha)
     @test !occursin("total trials", asha)
     @test occursin("resource levels: 3, 9, 27, 81", sprint(show, Hyperoptimizer(toy, (a=Continuous(0, 1),), Hyperband(R=81, η=3, r_min=3))))

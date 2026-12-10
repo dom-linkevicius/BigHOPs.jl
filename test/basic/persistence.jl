@@ -96,12 +96,13 @@ end
 
     mktempdir() do dir
         path = joinpath(dir, "asha.jld2")
-        ho = Hyperoptimizer(Stateful(toy), (a=Continuous(0, 10),), ASHA(R=9, η=3, r_min=1); n=30)
+        ho = Hyperoptimizer(Stateful(toy), (a=Continuous(0, 10),), ASHA(R=9, η=3, r_min=1); budget=4)
         run!(ho; executor=Serial(), save_every=1, save_path=path)
 
         loaded = load_hyperoptimizer(Stateful(toy), path)
         @test loaded.status == BigHOPs.Finished
-        @test length(loaded.runs) == 30
+        @test length(loaded.runs) == length(ho.runs)
+        @test loaded.sampler.budget == 4
         @test [r.ids for r in loaded.sampler.active_brackets[1].rungs] == [r.ids for r in ho.sampler.active_brackets[1].rungs]
         @test [r.resource for r in loaded.sampler.active_brackets[1].rungs] == [1, 3, 9]
     end

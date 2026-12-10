@@ -1,18 +1,18 @@
 """
-    ASHA(; R, η=3, r_min=1, budget=nothing, inner=RandomSampler())
+    ASHA(; R, η=3, r_min=1, inner=RandomSampler())
 
 Asynchronous successive halving (Li et al., 2020, https://doi.org/10.48550/arXiv.1810.05934):
 one bracket with rungs at resource levels `r_min`, `η r_min`, … up to `R`, which grows for as
 long as the search runs. Each new trial promotes the best trial that has not been promoted yet
 among the top `1/η` completed in its rung, trying the highest rung first; if there is none,
-`inner` draws a new configuration at `r_min`. The search stops after the `n` trials given to
-`Hyperoptimizer`, or once the trials' resource levels add up to `budget`.
+`inner` draws a new configuration at `r_min`. The search stops once the trials' resource levels
+add up to the `budget` given to `Hyperoptimizer`, in multiples of `R`.
 """
 const ASHA = SuccessiveHalving{:asha,<:Union{RandomSampler,SobolSampler}}
 
-SuccessiveHalving{:asha,<:Union{RandomSampler,SobolSampler}}(; R::Int, η::Int=3, r_min::Int=1, budget::Union{Int,Nothing}=nothing,
+SuccessiveHalving{:asha,<:Union{RandomSampler,SobolSampler}}(; R::Int, η::Int=3, r_min::Int=1,
                                                             inner::Union{RandomSampler,SobolSampler}=RandomSampler()) =
-    SuccessiveHalving{:asha}(; R=R, η=η, r_min=r_min, budget=budget, inner=inner)
+    SuccessiveHalving{:asha}(; R=R, η=η, r_min=r_min, inner=inner)
 
 function _make_bracket(s::ASHA, iteration::Int, bracket::Int)
     rungs = [ActiveRung(rung, typemax(Int), _resource(s.R, s.r_min, s.η, bracket, rung), Int[])
@@ -33,4 +33,4 @@ function _bracket_decision(s::ASHA, bracket::ActiveBracket, runs)
 end
 
 on_tell!(::ASHA, runs, entry) = nothing
-exhausted(s::ASHA, ho) = s.budget !== nothing && sum(e -> e.params.r, ho.runs; init=0) >= s.budget
+exhausted(s::ASHA, ho) = sum(e -> e.params.r, ho.runs; init=0) >= s.budget * s.R

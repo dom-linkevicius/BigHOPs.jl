@@ -24,17 +24,16 @@ struct SuccessiveHalving{Algo,S<:Sampler} <: Sampler
 end
 
 function SuccessiveHalving{Algo}(; R::Int, η::Int=3, r_min::Int=1, iterations::Int=1,
-                                 budget::Union{Int,Nothing}=nothing, inner::Sampler=RandomSampler()) where {Algo}
+                                 inner::Sampler=RandomSampler()) where {Algo}
     R > 0 || throw(ArgumentError("R must be positive, got $R"))
     η > 1 || throw(ArgumentError("η must be greater than 1, got $η"))
     r_min > 0 || throw(ArgumentError("r_min must be positive, got $r_min"))
     r_min <= R || throw(ArgumentError("r_min must be <= R, got r_min=$r_min, R=$R"))
     iterations > 0 || throw(ArgumentError("iterations must be positive, got $iterations"))
-    budget === nothing || budget > 0 || throw(ArgumentError("budget must be positive, got $budget"))
     r_top = r_min * η^_smax(R, r_min, η)
     r_top == R ||
         @warn "SuccessiveHalving: the top resource level reached is $r_top, short of the requested R=$R -- smax=⌊log_η(R/r_min)⌋ floors to the nearest integer, so the schedule only lands exactly on R when R/r_min is an exact power of η"
-    return SuccessiveHalving{Algo,typeof(inner)}(R, r_min, η, iterations, budget, inner, ActiveBracket[], Ref(1), Ref(0))
+    return SuccessiveHalving{Algo,typeof(inner)}(R, r_min, η, iterations, nothing, inner, ActiveBracket[], Ref(1), Ref(0))
 end
 
 _add_r(params::NamedTuple, r::Int) = merge((r=r,), params)
