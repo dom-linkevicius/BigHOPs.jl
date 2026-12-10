@@ -33,4 +33,4 @@ function _bracket_decision(s::ASHA, bracket::ActiveBracket, runs)
 end
 
 on_tell!(::ASHA, runs, entry) = nothing
-exhausted(s::ASHA, ho) = sum(e -> e.params.r, ho.runs; init=0) >= s.budget * s.R
+exhausted(s::ASHA, ho) = sum(e -> e.params.r, ho.runs; init=0) >= ho.n * s.r_min

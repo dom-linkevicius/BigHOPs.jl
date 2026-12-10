@@ -59,8 +59,6 @@ function Hyperoptimizer(objective, candidates::NamedTuple, sampler::ASHA; budget
     haskey(candidates, :r) &&
         throw(ArgumentError("Hyperoptimizer: `:r` is reserved for $(typeof(sampler))'s resource level -- rename your `:r` candidate"))
     _check_objective(sampler, objective)
-    sampler = typeof(sampler)(sampler.R, sampler.r_min, sampler.η, sampler.iterations, budget, sampler.inner,
-                              ActiveBracket[], Ref(1), Ref(0))
     n = cld(budget * sampler.R, sampler.r_min)
     return Hyperoptimizer(objective, candidates; sampler=sampler, n=n)
 end

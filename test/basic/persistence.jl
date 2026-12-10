@@ -102,7 +102,7 @@ end
         loaded = load_hyperoptimizer(Stateful(toy), path)
         @test loaded.status == BigHOPs.Finished
         @test length(loaded.runs) == length(ho.runs)
-        @test loaded.sampler.budget == 4
+        @test loaded.n == ho.n == 36
         @test [r.ids for r in loaded.sampler.active_brackets[1].rungs] == [r.ids for r in ho.sampler.active_brackets[1].rungs]
         @test [r.resource for r in loaded.sampler.active_brackets[1].rungs] == [1, 3, 9]
     end

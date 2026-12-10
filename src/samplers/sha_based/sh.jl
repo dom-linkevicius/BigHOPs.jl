@@ -16,7 +16,6 @@ struct SuccessiveHalving{Algo,S<:Sampler} <: Sampler
     r_min::Int
     η::Int
     iterations::Int
-    budget::Union{Int,Nothing}
     inner::S
     active_brackets::Vector{ActiveBracket}
     current_itr::Ref{Int}
@@ -33,7 +32,7 @@ function SuccessiveHalving{Algo}(; R::Int, η::Int=3, r_min::Int=1, iterations::
     r_top = r_min * η^_smax(R, r_min, η)
     r_top == R ||
         @warn "SuccessiveHalving: the top resource level reached is $r_top, short of the requested R=$R -- smax=⌊log_η(R/r_min)⌋ floors to the nearest integer, so the schedule only lands exactly on R when R/r_min is an exact power of η"
-    return SuccessiveHalving{Algo,typeof(inner)}(R, r_min, η, iterations, nothing, inner, ActiveBracket[], Ref(1), Ref(0))
+    return SuccessiveHalving{Algo,typeof(inner)}(R, r_min, η, iterations, inner, ActiveBracket[], Ref(1), Ref(0))
 end
 
 _add_r(params::NamedTuple, r::Int) = merge((r=r,), params)
@@ -161,7 +160,7 @@ _init_inner(inner::Sampler, s::SuccessiveHalving, candidates) = init(inner, cand
 
 function init(s::SuccessiveHalving{Algo}, candidates, n) where {Algo}
     inner = _init_inner(s.inner, s, candidates)
-    return SuccessiveHalving{Algo,typeof(inner)}(s.R, s.r_min, s.η, s.iterations, s.budget, inner,
+    return SuccessiveHalving{Algo,typeof(inner)}(s.R, s.r_min, s.η, s.iterations, inner,
                                                  ActiveBracket[], Ref(1), Ref(0))
 end
 exhausted(s::SuccessiveHalving, ho) = _manage_decide!(s, ho.runs) isa SHDecision{:exhausted}
@@ -176,7 +175,7 @@ end
 _record!(d::SHDecision{:draw}, id::Int) = _record!(d.bracket, d.rung, id)
 _record!(d::SHDecision{:promote}, id::Int) = _record!(d.bracket, d.bracket.rungs[d.rung.rung+1], id)
 
-_check_objective(s::SuccessiveHalving, objective) =objective isa Stateful || objective === nothing || @warn "$(typeof(s)) with a non-Stateful objective: promoted trials can't " *
+_check_objective(s::SuccessiveHalving, objective) = objective isa Stateful || objective === nothing || @warn "$(typeof(s)) with a non-Stateful objective: promoted trials can't " *
                                                              "resume from a previous trial's state, so each promotion re-pays all the resource already spent on it -- " *
                                                              "wrap the objective in `Stateful` to make promotions continue instead of restart"
 
