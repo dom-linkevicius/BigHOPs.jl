@@ -11,6 +11,7 @@ const DEVICE = get(ENV, "CIFAR10_DEVICE", "cuda")
 const R = 256
 const ETA = 4
 const ITERATIONS = 3
+const BUDGET = 63
 const DATA = joinpath(@__DIR__, "..", "..", "data", "cifar10", "cifar-10-binary.tar.gz")
 const RESULTS = joinpath(@__DIR__, "..", "..", "results", "hyperband_comparison", "cifar10_$(IMPL)")
 
@@ -32,9 +33,11 @@ end
 
 function run_ours(repeat)
     inner = RandomSampler(StableRNG(repeat))
-    sampler = IMPL == "hyperband" ? Hyperband(R=R, η=ETA, iterations=ITERATIONS, inner=inner) :
-              ASHA(R=R, η=ETA, iterations=ITERATIONS, inner=inner)
-    ho = Hyperoptimizer(Stateful(objective), CANDIDATES, sampler)
+    if IMPL == "hyperband"
+        ho = Hyperoptimizer(Stateful(objective), CANDIDATES, Hyperband(R=R, η=ETA, iterations=ITERATIONS, inner=inner))
+    else
+        ho = Hyperoptimizer(Stateful(objective), CANDIDATES, ASHA(R=R, η=ETA, inner=inner); budget=BUDGET)
+    end
     run!(ho; executor=Serial(), show_progress=false)
     told = filter(e -> !ismissing(e.value), ho.runs)
     return (r=UInt16[e.params.r for e in told], val_error=Float32[e.value for e in told],
