@@ -102,8 +102,8 @@ end
         loaded = load_hyperoptimizer(Stateful(toy), path)
         @test loaded.status == BigHOPs.Finished
         @test length(loaded.runs) == 30
-        @test [r.ids for r in loaded.sampler.rungs] == [r.ids for r in ho.sampler.rungs]
-        @test [r.resource for r in loaded.sampler.rungs] == [1, 3, 9]
+        @test [r.ids for r in loaded.sampler.active_brackets[1].rungs] == [r.ids for r in ho.sampler.active_brackets[1].rungs]
+        @test [r.resource for r in loaded.sampler.active_brackets[1].rungs] == [1, 3, 9]
     end
 
     for sampler in (Hyperband(R=9, η=3, r_min=1, iterations=2),)

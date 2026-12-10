@@ -52,7 +52,7 @@ include("samplers/sha_based/bohb_sync.jl")
 
 Samplers whose trial count is fixed when the `Hyperoptimizer` is built (`LHSampler` and the successive-halving samplers), so `settarget!` rejects them.
 """
-const FixedPlanSampler = Union{LHSampler,SuccessiveHalving}
+const FixedPlanSampler = Union{LHSampler,SHSync}
 
 include("executors/executor.jl")
 include("executors/serial.jl")
