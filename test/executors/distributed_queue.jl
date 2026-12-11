@@ -103,6 +103,13 @@ BigHOPs.create_run_entry(::SequentialSampler, ho, id, params, unit) = BigHOPs.Ru
         push!(ex_task_failure.tasks, (0, failed_task))
         @test_throws TaskFailedException BigHOPs.shutdown!(ex_task_failure)
 
+        slow_exit = first(addprocs(1))
+        Distributed.remotecall_eval(Main, [slow_exit], :(atexit(() -> Libc.systemsleep(2))))
+        ex_slow_exit = DistributedQueue(1; spawn_worker=test_spawn_worker, teardown_timeout=0.1)
+        BigHOPs.start!(ex_slow_exit, nothing)
+        push!(ex_slow_exit.tasks, (slow_exit, @async sleep(0.5)))
+        @test_throws ErrorException BigHOPs.shutdown!(ex_slow_exit)
+
         setup_done = Ref(false)
         function interrupt_setup_worker(pid)
             test_setup_worker(pid)
@@ -228,6 +235,14 @@ BigHOPs.create_run_entry(::SequentialSampler, ho, id, params, unit) = BigHOPs.Ru
         BigHOPs.shutdown!(ex_spawn_fail)
         @test length(spawn_fail_spawned) == 1
         @test isempty(intersect(spawn_fail_spawned, workers()))
+
+        ex_no_worker = DistributedQueue(1; spawn_worker=() -> error("no worker available"))
+        BigHOPs.start!(ex_no_worker, nothing)
+        @test_logs (:warn, r"spawn_worker\(\) failed") BigHOPs.submit!(ex_no_worker, BigHOPs.RunEntry(1, (a=1,), Float64[]), dq_square)
+        out_no_worker = BigHOPs.poll(ex_no_worker)
+        @test length(out_no_worker) == 1
+        @test out_no_worker[1][2] isa ErrorException
+        @test BigHOPs.capacity(ex_no_worker) == 1
     finally
         rmprocs(filter(!=(1), workers()))
     end

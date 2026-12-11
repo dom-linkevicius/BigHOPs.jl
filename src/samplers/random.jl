@@ -15,6 +15,6 @@ end
 
 on_tell!(::RandomSampler, runs, entry) = nothing
 init(s::RandomSampler, candidates, n) = s
-exhausted(::RandomSampler, ho) = false
-blocked(::RandomSampler, ho) = false
+exhausted(::RandomSampler, ho) = false  # COV_EXCL_LINE
+blocked(::RandomSampler, ho) = false  # COV_EXCL_LINE
 create_run_entry(::RandomSampler, ho, id, params, unit_params) = RunEntry(id, params, unit_params)
