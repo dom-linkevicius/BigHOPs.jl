@@ -39,13 +39,27 @@ end
 """
     Hyperoptimizer(objective, candidates::NamedTuple, sampler::SuccessiveHalving)
 
-Set up a search with `Hyperband`, `ASHA`, `DEHB` or `BOHB`. The number of trials comes from the sampler's schedule, and `objective` receives the resource level as `x.r`, so `:r` cannot be a candidate name.
+Set up a search with `Hyperband`, `DEHB` or `BOHB`. The number of trials comes from the sampler's schedule, and `objective` receives the resource level as `x.r`, so `:r` cannot be a candidate name.
 """
 function Hyperoptimizer(objective, candidates::NamedTuple, sampler::SuccessiveHalving)
     haskey(candidates, :r) &&
         throw(ArgumentError("Hyperoptimizer: `:r` is reserved for $(typeof(sampler))'s resource level -- rename your `:r` candidate"))
     _check_objective(sampler, objective)
     n = _total_trials(sampler)
+    return Hyperoptimizer(objective, candidates; sampler=sampler, n=n)
+end
+
+"""
+    Hyperoptimizer(objective, candidates::NamedTuple, sampler::ASHA; budget::Int)
+
+Set up a search with `ASHA` that stops once its trials' resource levels add up to `budget` times `R`. `objective` receives the resource level as `x.r`, so `:r` cannot be a candidate name.
+"""
+function Hyperoptimizer(objective, candidates::NamedTuple, sampler::ASHA; budget::Int)
+    budget > 0 || throw(ArgumentError("Hyperoptimizer: budget must be positive, got $budget"))
+    haskey(candidates, :r) &&
+        throw(ArgumentError("Hyperoptimizer: `:r` is reserved for $(typeof(sampler))'s resource level -- rename your `:r` candidate"))
+    _check_objective(sampler, objective)
+    n = cld(budget * sampler.R, sampler.r_min)
     return Hyperoptimizer(objective, candidates; sampler=sampler, n=n)
 end
 

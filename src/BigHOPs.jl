@@ -36,7 +36,7 @@ include("samplers/sobol.jl")
 """
     BasicSamplers
 
-Samplers that draw each configuration directly: `RandomSampler`, `LHSampler` and `SobolSampler`. These are the `inner` samplers `Hyperband` and `ASHA` accept.
+Samplers that draw each configuration directly: `RandomSampler`, `LHSampler` and `SobolSampler`. These are the `inner` samplers `Hyperband` accepts.
 """
 const BasicSamplers = Union{LHSampler,RandomSampler,SobolSampler}
 

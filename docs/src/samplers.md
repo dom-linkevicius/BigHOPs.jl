@@ -107,7 +107,7 @@ Note that when a trial is promoted, it does not have to start from scratch. Usin
 !!! danger "`r` is reserved"
     Successive-halving samplers pass the resource level to the objective as `x.r`, in the same `NamedTuple` as the hyperparameters, so `r` cannot be the name of a hyperparameter.
 
-Finally, contrary to the full-resource samplers, the number of objective evaluations of `f` is set by sampler's parameters, rather than `n`.
+Finally, contrary to the full-resource samplers, the number of objective evaluations of `f` is not set by `n`. `Hyperband`, `DEHB` and `BOHB` derive it from their parameters, while `ASHA` stops once its trials' resource levels add up to the `budget` passed to `Hyperoptimizer`, in multiples of $R$; for example, `Hyperoptimizer(f, (x=Continuous(0, 1),), ASHA(; R=9, η=3, r_min=1); budget=10)` stops once its trials have used $10R = 90$.
 
 ### Successive-halving non-adaptive samplers
 

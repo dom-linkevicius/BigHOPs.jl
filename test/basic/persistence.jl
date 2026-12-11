@@ -90,11 +90,24 @@
 end
 
 @testset "SuccessiveHalving bracket state survives a checkpoint" begin
-    @info "Testing that a checkpointed Hyperband/ASHA restores its active brackets and can be resumed"
+    @info "Testing that a checkpointed Hyperband restores its active brackets and ASHA its rungs"
 
     toy(p; pre_artefact=nothing) = ((p.a - 3.0)^2 + 1.0 / p.r, nothing)
 
-    for sampler in (Hyperband(R=9, η=3, r_min=1, iterations=2), ASHA(R=9, η=3, r_min=1, iterations=2))
+    mktempdir() do dir
+        path = joinpath(dir, "asha.jld2")
+        ho = Hyperoptimizer(Stateful(toy), (a=Continuous(0, 10),), ASHA(R=9, η=3, r_min=1); budget=4)
+        run!(ho; executor=Serial(), save_every=1, save_path=path)
+
+        loaded = load_hyperoptimizer(Stateful(toy), path)
+        @test loaded.status == BigHOPs.Finished
+        @test length(loaded.runs) == length(ho.runs)
+        @test loaded.n == ho.n == 36
+        @test [r.ids for r in loaded.sampler.active_brackets[1].rungs] == [r.ids for r in ho.sampler.active_brackets[1].rungs]
+        @test [r.resource for r in loaded.sampler.active_brackets[1].rungs] == [1, 3, 9]
+    end
+
+    for sampler in (Hyperband(R=9, η=3, r_min=1, iterations=2),)
         mktempdir() do dir
             path = joinpath(dir, "sh.jld2")
             ho = Hyperoptimizer(Stateful(toy), (a=Continuous(0, 10),), sampler)

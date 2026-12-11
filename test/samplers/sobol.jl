@@ -41,10 +41,11 @@ sobol_bowl(p) = (p.a - 0.3)^2 + (p.b - 0.7)^2
     @test all(h -> h.b in ("low", "medium", "high") && h.c in (1, 2, 3), history(ho_discrete))
 
     sh_objective = Stateful((p; pre_artefact=nothing) -> (sobol_bowl(p) + 1 / p.r, nothing))
-    for sh_sampler in (Hyperband(R=9, η=3, r_min=1, inner=SobolSampler()), ASHA(R=9, η=3, r_min=1, inner=SobolSampler()))
-        ho_sh = Hyperoptimizer(sh_objective, candidates, sh_sampler)
+    for ho_sh in (Hyperoptimizer(sh_objective, candidates, Hyperband(R=9, η=3, r_min=1, inner=SobolSampler())),
+                  Hyperoptimizer(sh_objective, candidates, ASHA(R=9, η=3, r_min=1, inner=SobolSampler()); budget=4))
         run!(ho_sh; show_progress=false)
-        @test length(ho_sh.completed) == ho_sh.n
+        @test BigHOPs.reached_target(ho_sh) || BigHOPs.exhausted(ho_sh.sampler, ho_sh)
+        @test length(ho_sh.completed) == length(ho_sh.runs)
         draws = [e.unit_params for e in ho_sh.runs if e.metadata[:rung] == 1]
         @test sort(floor.(Int, 8 .* first.(draws[1:8]))) == 0:7
     end

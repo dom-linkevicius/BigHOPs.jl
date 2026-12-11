@@ -81,3 +81,38 @@ With their kernel swapped into our `BOHB`, it performs the same as `automl/HpBan
 ```@raw html
 </details>
 ```
+
+```@raw html
+<details class="details custom-block"><summary>Hyperband and ASHA on CIFAR-10</summary>
+```
+
+![Hyperband and ASHA against automl/HpBandSter on CIFAR-10](figures/cifar10_hyperband_comparison.png)
+
+The problem is the CIFAR-10 experiment of Figure 4(a) of [Li2018](@citet), which tunes 8 hyperparameters of a small cuda-convnet network (Table 3):
+
+1. Learning rate
+2. L2 penalty of the first convolutional layer
+3. L2 penalty of the second convolutional layer
+4. L2 penalty of the third convolutional layer
+5. L2 penalty of the fully connected layer
+6. Number of learning rate reductions
+7. Scale of the local response normalisation
+8. Power of the local response normalisation
+
+The network is trained on 40,000 images, with 10,000 held out for validation and the 10,000 test images for testing. Details the paper leaves open, such as the initialisation and the mini-batch order, follow Caffe's [cifar10_full](https://github.com/BVLC/caffe/tree/master/examples/cifar10) example. The resource is the number of training iterations, up to $R$ = 30,000 mini-batches of 100 images.
+
+Our samplers are
+
+```julia
+Hyperband(R=256, η=4, iterations=3)
+ASHA(R=256, η=4)
+```
+
+where $R = 256$ is mapped onto the 30,000 iterations, rather than the paper's $R = 300$, so that every resource level is a power of $\eta = 4$. `ASHA` is given `budget=63` in `Hyperoptimizer`, the $63R$ that the 3 iterations of `Hyperband` use.
+
+Hyperband has no official package, so our `Hyperband` is compared with the `HyperBand` optimizer of version 0.7.4 of [automl/HpBandSter](https://github.com/automl/HpBandSter), called through [PythonCall.jl](https://github.com/JuliaPy/PythonCall.jl) with the same settings and number of brackets. `automl/HpBandSter` has no ASHA [Li2020](@cite), so our `ASHA` is shown alongside for reference. Our samplers resume a promoted trial from its parent's checkpoint, while `automl/HpBandSter` retrains it from scratch; the budget counts each trial's full resource level in both cases. Each implementation is run 10 times with different seeds, on one GPU with a single worker. `Hyperband` and `automl/HpBandSter` evaluate 1,386 trials per run, and `ASHA` between 2,577 and 3,964. The left panel shows the mean and its standard error, and the right panel shows the median and interquartile range.
+
+At $63R$, the mean test error is 0.209 for our `Hyperband`, 0.204 for our `ASHA` and 0.207 for `automl/HpBandSter`, broadly consistent with the final test errors of about 0.20–0.205 in [Li2018](@citet) and [Li2020](@citet).
+```@raw html
+</details>
+```

@@ -1,4 +1,4 @@
-const SHSync = SuccessiveHalving{true}
+const SHHyperband = SuccessiveHalving{:hyperband}
 
 """
     Hyperband(; R, η=3, r_min=1, iterations=1, inner=RandomSampler())
@@ -13,13 +13,13 @@ When every open bracket is waiting on results and the executor has spare capacit
 bracket starts, from the next iteration if needed; earlier brackets keep priority for every
 new trial.
 """
-const Hyperband = SuccessiveHalving{true,<:BasicSamplers}
+const Hyperband = SuccessiveHalving{:hyperband,<:BasicSamplers}
 
-SuccessiveHalving{true,<:BasicSamplers}(; R::Int, η::Int=3, r_min::Int=1, iterations::Int=1,
-                                        inner::BasicSamplers=RandomSampler()) =
-    SuccessiveHalving{true}(; R=R, η=η, r_min=r_min, iterations=iterations, inner=inner)
+SuccessiveHalving{:hyperband,<:BasicSamplers}(; R::Int, η::Int=3, r_min::Int=1, iterations::Int=1,
+                                              inner::BasicSamplers=RandomSampler()) =
+    SuccessiveHalving{:hyperband}(;R=R, η=η, r_min=r_min, iterations=iterations, inner=inner)
 
-function _bracket_decision(s::SHSync, bracket::ActiveBracket, runs)
+function _bracket_decision(s::SHHyperband, bracket::ActiveBracket, runs)
     n_rungs = length(bracket.rungs)
     _dispatched_count(bracket.rungs[1]) < bracket.rungs[1].capacity && return _draw(bracket, bracket.rungs[1])
     for rung in 1:(n_rungs-1)
@@ -34,7 +34,7 @@ function _bracket_decision(s::SHSync, bracket::ActiveBracket, runs)
     return _exhausted()
 end
 
-function _rung_resolved(s::SHSync, runs, bracket::ActiveBracket, rung::Int)
+function _rung_resolved(s::SHHyperband, runs, bracket::ActiveBracket, rung::Int)
     if rung == 1
         n_expected = bracket.rungs[1].capacity
     else
@@ -46,7 +46,7 @@ end
 
 _tell_inner!(::Sampler, s, runs, entry) = nothing
 
-function on_tell!(s::SHSync, runs, entry)
+function on_tell!(s::SHHyperband, runs, entry)
     _tell_inner!(s.inner, s, runs, entry)
     bracket = _bracket_of(s, entry)
     rung = entry.metadata[:rung]

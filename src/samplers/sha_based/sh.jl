@@ -11,7 +11,7 @@ struct ActiveBracket
     rungs::Vector{ActiveRung}
 end
 
-struct SuccessiveHalving{Sync,S<:Sampler} <: Sampler
+struct SuccessiveHalving{Algo,S<:Sampler} <: Sampler
     R::Int
     r_min::Int
     η::Int
@@ -22,8 +22,8 @@ struct SuccessiveHalving{Sync,S<:Sampler} <: Sampler
     last_bracket::Ref{Int}
 end
 
-function SuccessiveHalving{Sync}(; R::Int, η::Int=3, r_min::Int=1, iterations::Int=1,
-                                 inner::Sampler=RandomSampler()) where {Sync}
+function SuccessiveHalving{Algo}(; R::Int, η::Int=3, r_min::Int=1, iterations::Int=1,
+                                 inner::Sampler=RandomSampler()) where {Algo}
     R > 0 || throw(ArgumentError("R must be positive, got $R"))
     η > 1 || throw(ArgumentError("η must be greater than 1, got $η"))
     r_min > 0 || throw(ArgumentError("r_min must be positive, got $r_min"))
@@ -32,7 +32,7 @@ function SuccessiveHalving{Sync}(; R::Int, η::Int=3, r_min::Int=1, iterations::
     r_top = r_min * η^_smax(R, r_min, η)
     r_top == R ||
         @warn "SuccessiveHalving: the top resource level reached is $r_top, short of the requested R=$R -- smax=⌊log_η(R/r_min)⌋ floors to the nearest integer, so the schedule only lands exactly on R when R/r_min is an exact power of η"
-    return SuccessiveHalving{Sync,typeof(inner)}(R, r_min, η, iterations, inner, ActiveBracket[], Ref(1), Ref(0))
+    return SuccessiveHalving{Algo,typeof(inner)}(R, r_min, η, iterations, inner, ActiveBracket[], Ref(1), Ref(0))
 end
 
 _add_r(params::NamedTuple, r::Int) = merge((r=r,), params)
@@ -158,9 +158,9 @@ _sample_sh_inner(inner::LHSampler, candidates, runs) = inner(candidates, filter(
 
 _init_inner(inner::Sampler, s::SuccessiveHalving, candidates) = init(inner, candidates, _total_draws(s))
 
-function init(s::SuccessiveHalving{Sync}, candidates, n) where {Sync}
+function init(s::SuccessiveHalving{Algo}, candidates, n) where {Algo}
     inner = _init_inner(s.inner, s, candidates)
-    return SuccessiveHalving{Sync,typeof(inner)}(s.R, s.r_min, s.η, s.iterations, inner,
+    return SuccessiveHalving{Algo,typeof(inner)}(s.R, s.r_min, s.η, s.iterations, inner,
                                                  ActiveBracket[], Ref(1), Ref(0))
 end
 exhausted(s::SuccessiveHalving, ho) = _manage_decide!(s, ho.runs) isa SHDecision{:exhausted}
