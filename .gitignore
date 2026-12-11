@@ -5,3 +5,6 @@ Manifest.toml
 *.log
 benchmarks/results/
 benchmarks/.CondaPkg/
+benchmarks/data/
+docs/build/
+docs/node_modules/
