@@ -105,14 +105,14 @@ Our samplers are
 
 ```julia
 Hyperband(R=256, η=4, iterations=3)
-ASHA(R=256, η=4, iterations=3)
+ASHA(R=256, η=4)
 ```
 
-where $R = 256$ is mapped onto the 30,000 iterations, rather than the paper's $R = 300$, so that every resource level is a power of $\eta = 4$.
+where $R = 256$ is mapped onto the 30,000 iterations, rather than the paper's $R = 300$, so that every resource level is a power of $\eta = 4$. `ASHA` is given `budget=63` in `Hyperoptimizer`, the $63R$ that the 3 iterations of `Hyperband` use.
 
-Hyperband has no official package, so our `Hyperband` is compared with the `HyperBand` optimizer of version 0.7.4 of [automl/HpBandSter](https://github.com/automl/HpBandSter), called through [PythonCall.jl](https://github.com/JuliaPy/PythonCall.jl) with the same settings and number of brackets. `automl/HpBandSter` has no ASHA [Li2020](@cite), so our `ASHA` is shown alongside for reference. Our samplers resume a promoted trial from its parent's checkpoint, while `automl/HpBandSter` retrains it from scratch; the budget counts each trial's full resource level in both cases. Each implementation is run 10 times with different seeds, on one GPU with a single worker, and evaluates 1,386 trials per run. The left panel shows the mean and its standard error, and the right panel shows the median and interquartile range.
+Hyperband has no official package, so our `Hyperband` is compared with the `HyperBand` optimizer of version 0.7.4 of [automl/HpBandSter](https://github.com/automl/HpBandSter), called through [PythonCall.jl](https://github.com/JuliaPy/PythonCall.jl) with the same settings and number of brackets. `automl/HpBandSter` has no ASHA [Li2020](@cite), so our `ASHA` is shown alongside for reference. Our samplers resume a promoted trial from its parent's checkpoint, while `automl/HpBandSter` retrains it from scratch; the budget counts each trial's full resource level in both cases. Each implementation is run 10 times with different seeds, on one GPU with a single worker. `Hyperband` and `automl/HpBandSter` evaluate 1,386 trials per run, and `ASHA` between 2,577 and 3,964. The left panel shows the mean and its standard error, and the right panel shows the median and interquartile range.
 
-At $63R$, the mean test error is 0.209 for our `Hyperband` and `ASHA`, and 0.207 for `automl/HpBandSter`, broadly consistent with the final test errors of about 0.20–0.205 in [Li2018](@citet) and [Li2020](@citet).
+At $63R$, the mean test error is 0.209 for our `Hyperband`, 0.204 for our `ASHA` and 0.207 for `automl/HpBandSter`, broadly consistent with the final test errors of about 0.20–0.205 in [Li2018](@citet) and [Li2020](@citet).
 ```@raw html
 </details>
 ```
