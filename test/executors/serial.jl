@@ -1,3 +1,7 @@
+struct ExhaustedSampler <: BigHOPs.Sampler end
+BigHOPs.init(s::ExhaustedSampler, candidates, n) = s
+BigHOPs.exhausted(::ExhaustedSampler, ho) = true
+
 @testset "Serial executor" begin
     @info "Testing Serial executor"
 
@@ -56,4 +60,8 @@
     @test 1 <= length(ho_capped.runs) < 100
     @test all(e -> e.status == BigHOPs.Completed, ho_capped.runs)
     @test_throws ArgumentError run!(ho_capped; time_cap=0)
+
+    ho_exhausted = Hyperoptimizer(p -> p.a, (a=Nominal([1]),); sampler=ExhaustedSampler(), n=1)
+    @test_logs (:warn, r"ExhaustedSampler is exhausted") run!(ho_exhausted; show_progress=false)
+    @test isempty(ho_exhausted.runs)
 end

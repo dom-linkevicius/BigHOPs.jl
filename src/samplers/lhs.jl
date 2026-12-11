@@ -38,5 +38,5 @@ end
 
 on_tell!(::LHSampler, runs, entry) = nothing
 exhausted(s::LHSampler, ho) = length(ho.runs) >= size(s.design, 2)
-blocked(::LHSampler, ho) = false
+blocked(::LHSampler, ho) = false  # COV_EXCL_LINE
 create_run_entry(::LHSampler, ho, id, params, unit_params) = RunEntry(id, params, unit_params)

@@ -151,6 +151,7 @@ end
         @test ho.n == 3 * one_pass
         @test length(ho.runs) == ho.n
         @test ho.status == BigHOPs.Finished
+        @test_throws ArgumentError ho.sampler(ho.candidates, ho.runs)
 
         shapes = [sort([(e.metadata[:bracket], e.metadata[:rung])
                         for e in ho.runs if e.metadata[:iteration] == t]) for t in 1:3]
@@ -210,6 +211,7 @@ end
     foreach(_ -> BigHOPs.ask!(ho), 1:5)
     @test BigHOPs.blocked(ho.sampler, ho)
     @test !BigHOPs.exhausted(ho.sampler, ho)
+    @test_throws ArgumentError BigHOPs.ask!(ho)
 end
 
 @testset "Hyperband/ASHA under DistributedQueue executor" begin
@@ -367,6 +369,7 @@ end
         @test length(ho.runs) < ho.n
         @test length(ho.completed) == length(ho.runs)
         @test BigHOPs.exhausted(ho.sampler, ho)
+        @test_logs (:warn, r"fixed plan and is already exhausted") run!(ho; show_progress=false)
     end
 end
 
