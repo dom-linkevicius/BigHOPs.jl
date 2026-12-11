@@ -175,8 +175,8 @@ function run!(ho::Hyperoptimizer; executor::AbstractExecutor=Serial(),
         return ho
     end
     ho.status = Running
-    deadline = time() + time_cap
     start!(executor, ho)
+    deadline = time_elapsed(executor) + time_cap
     last_saved = n_told(ho)
     progress = nothing
     if show_progress
@@ -185,20 +185,20 @@ function run!(ho::Hyperoptimizer; executor::AbstractExecutor=Serial(),
     end
     try
         while true
-            while !_should_stop_asking(ho) && time() < deadline && capacity(executor) > 0
+            while !_should_stop_asking(ho) && time_elapsed(executor) < deadline && capacity(executor) > 0
                 entry = ask!(ho)
                 submit!(executor, entry, ho.objective)
             end
-            for (entry, outcome) in poll(executor, interrupt ? max(deadline - time(), 0) : Inf)
+            for (entry, outcome) in poll(executor, interrupt ? max(deadline - time_elapsed(executor), 0) : Inf)
                 tell!(ho, entry, outcome)
             end
-            interrupt && time() >= deadline && ho.n_pending > 0 && _abandon_pending!(ho)
+            interrupt && time_elapsed(executor) >= deadline && ho.n_pending > 0 && _abandon_pending!(ho)
             if save_every !== nothing && n_told(ho) - last_saved >= save_every
                 save_hyperoptimizer(ho, save_path)
                 last_saved = n_told(ho)
             end
             progress !== nothing && ProgressMeter.update!(progress, n_told(ho))
-            (_should_stop_asking(ho) || time() >= deadline) && ho.n_pending == 0 && break
+            (_should_stop_asking(ho) || time_elapsed(executor) >= deadline) && ho.n_pending == 0 && break
         end
         ho.status = Finished
         save_path !== nothing && save_hyperoptimizer(ho, save_path)
@@ -207,7 +207,7 @@ function run!(ho::Hyperoptimizer; executor::AbstractExecutor=Serial(),
         _abandon_pending!(ho)
         rethrow(e)
     finally
-        shutdown!(executor; interrupt=interrupt && time() >= deadline)
+        shutdown!(executor; interrupt=interrupt && time_elapsed(executor) >= deadline)
         progress !== nothing && ProgressMeter.finish!(progress)
     end
     return ho
