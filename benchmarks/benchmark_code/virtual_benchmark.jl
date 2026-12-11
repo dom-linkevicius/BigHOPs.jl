@@ -65,3 +65,5 @@ function BigHOPs.poll(executor::VirtualBenchmarkExecutor, timeout::Real=Inf)
 end
 
 BigHOPs.capacity(executor::VirtualBenchmarkExecutor) = executor.max_concurrency - length(executor.in_flight)
+
+BigHOPs.time_elapsed(executor::VirtualBenchmarkExecutor) = executor.clock

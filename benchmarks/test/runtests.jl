@@ -56,6 +56,14 @@ include(joinpath(@__DIR__, "..", "benchmark_code", "virtual_benchmark.jl"))
         @test expected <= span < expected + 60
     end
 
+    for (workers, expected) in ((1, 4), (4, 16))
+        ho_capped = Hyperoptimizer(fixed_cost, (a=Continuous(0, 1),); n=1_000)
+        run!(ho_capped; executor=VirtualBenchmarkExecutor(workers), time_cap=3_500, show_progress=false)
+        @test length(ho_capped.runs) == expected
+        @test all(e -> e.status == BigHOPs.Completed, ho_capped.runs)
+        @test ho_capped.status == BigHOPs.Finished
+    end
+
     ho_plain = Hyperoptimizer(p -> p.a, (a=Continuous(0, 1),); n=2)
     @test_throws ArgumentError run!(ho_plain; executor=VirtualBenchmarkExecutor(2), show_progress=false)
     @test ho_plain.status == BigHOPs.Errored
