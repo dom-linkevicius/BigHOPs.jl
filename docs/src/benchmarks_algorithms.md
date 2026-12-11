@@ -1,3 +1,23 @@
 # Algorithm comparison benchmarks
 
-Work in progress...
+This benchmark compares `BigHOPs.jl` samplers on the tabular problems from HPOBench [Eggensperger2021](@cite). The code used to run it can be found in the [GitHub repository](https://github.com/dom-linkevicius/BigHOPs.jl/tree/master/benchmarks).
+
+![Mean rank of Random, Hyperband, ASHA, BOHB and DEHB over the HPOBench tabular problems](figures/hpobench_ranks.png)
+
+We use the 114 tabular machine-learning benchmarks from HPOBench, each tuning one model on an OpenML task, where the meaning of resource depends on the problem type:
+- 29 logistic regression tasks, resource -- number of iterations
+- 29 support vector machine tasks, resource -- the fraction of training data
+- 28 random forest tasks, resource -- the number of trees
+- 20 gradient-boosted trees tasks, resource -- the number of trees
+- 8 multilayer perceptron tasks, resource -- the number of iterations
+
+HPOBench raw benchmarks train a model on every evaluation. To avoid this compute cost we only used the tabular benchmarks, which look up results precomputed over a grid of hyperparameters and fidelities. Their surrogate benchmarks also avoid the compute cost, but, at the time of writing, they could not be downloaded due to dead links. 
+
+The tables are queried through [PythonCall.jl](https://github.com/JuliaPy/PythonCall.jl) with HPOBench at commit [47bf141](https://github.com/automl/HPOBench/tree/47bf141f79e6bdfb26d1f1218b5d5aac09d7d2ce). The objective is the validation error, averaged over 5 seeds, and any fidelity other than the resource is kept at its maximum. Resource levels are mapped onto the fidelity as in HPOBench experiments with [automl/HpBandSter](https://github.com/automl/HpBandSter).
+
+The figure shows the rank a single run of a sampler can expect, rather than the rank of curves averaged over different seeds (as one bad run can drag down the average curve). Specifically, to get the rankings we take a sampling approach:
+- The incumbent of a run is the trial at the highest resource level so far with the lowest validation error among those.
+- On each problem, for the whole comparison one run per sampler is drawn at random, and the samplers are ranked by the validation errors of their incumbents over time, with ties sharing the mean rank.
+- 5,000 comparison samples were drawn, and the ranks are averaged over the draws and then over problems.
+
+Time is shown as a fraction of the time limit of each problem, and a lower rank is better. Note that since we only use the tabular benchmarks, they return both the validation errors and the time it took to train the model, so the elapsed time is the training time given by the table, plus the time the sampler takes to propose each trial. The used time limits come from the HPOBench code.
