@@ -138,20 +138,41 @@ end
 
 _should_stop_asking(ho::Hyperoptimizer) = reached_target(ho) || exhausted(ho.sampler, ho) || blocked(ho.sampler, ho)
 
+function _stagnated(ho::Hyperoptimizer, patience, abstol, reltol)
+    patience === nothing && return false
+    best = Inf
+    since = 0
+    for id in ho.completed
+        value = ho.runs[id].value
+        if value < best && !isapprox(value, best; atol=abstol, rtol=reltol)
+            best = value
+            since = 0
+        else
+            since += 1
+        end
+    end
+    return since >= patience
+end
+
 """
     run!(ho; executor=Serial(), save_every=nothing, save_path=nothing, show_progress=true,
-         time_cap=Inf, interrupt=false)
+         time_cap=Inf, interrupt=false, patience=nothing, abstol=0, reltol=0)
 
 Evaluate trials until the target is reached or the sampler is exhausted, using `executor` (`Serial`, `Threaded` or `DistributedQueue`). 
 Given `save_path`, `ho` is checkpointed when the run ends, and also after every `save_every` trials if that is set; resume with `load_hyperoptimizer`.
 Trial start until `time_cap` (seconds) is reached, either waiting for running trials to finish,
 or marking them `Abandoned` if `interrupt=true`. `DistributedQueue` then removes
 their workers, `Threaded` leaves them running unobserved, and `Serial` cannot stop mid-trial.
+Given `patience`, trials also stop starting once `patience` completed trials in a row improve
+the best loss by no more than `isapprox(new, best; atol=abstol, rtol=reltol)` tolerates.
 """
 function run!(ho::Hyperoptimizer; executor::AbstractExecutor=Serial(),
               save_every::Union{Int,Nothing}=nothing, save_path::Union{AbstractString,Nothing}=nothing,
-              show_progress::Bool=true, time_cap::Real=Inf, interrupt::Bool=false)
+              show_progress::Bool=true, time_cap::Real=Inf, interrupt::Bool=false,
+              patience::Union{Int,Nothing}=nothing, abstol::Real=0, reltol::Real=0)
     time_cap > 0 || throw(ArgumentError("run!: time_cap must be positive, got $time_cap"))
+    patience === nothing || patience > 0 || throw(ArgumentError("run!: patience must be positive, got $patience"))
+    abstol >= 0 && reltol >= 0 || throw(ArgumentError("run!: abstol and reltol must be non-negative, got $abstol and $reltol"))
     interrupt && executor isa Serial && @warn "run!: Serial can't interrupt a running trial, so with interrupt=true it still stops only between trials"
     interrupt && executor isa Threaded && @warn "run!: Threaded can't stop running trials, so with interrupt=true they are abandoned but keep running in the background until they finish"
     save_every !== nothing && save_path === nothing &&
@@ -178,6 +199,7 @@ function run!(ho::Hyperoptimizer; executor::AbstractExecutor=Serial(),
     start!(executor, ho)
     deadline = time_elapsed(executor) + time_cap
     last_saved = n_told(ho)
+    stagnated = _stagnated(ho, patience, abstol, reltol)
     progress = nothing
     if show_progress
         progress = ProgressMeter.Progress(ho.n)
@@ -185,20 +207,21 @@ function run!(ho::Hyperoptimizer; executor::AbstractExecutor=Serial(),
     end
     try
         while true
-            while !_should_stop_asking(ho) && time_elapsed(executor) < deadline && capacity(executor) > 0
+            while !_should_stop_asking(ho) && !stagnated && time_elapsed(executor) < deadline && capacity(executor) > 0
                 entry = ask!(ho)
                 submit!(executor, entry, ho.objective)
             end
             for (entry, outcome) in poll(executor, interrupt ? max(deadline - time_elapsed(executor), 0) : Inf)
                 tell!(ho, entry, outcome)
             end
+            stagnated = _stagnated(ho, patience, abstol, reltol)
             interrupt && time_elapsed(executor) >= deadline && ho.n_pending > 0 && _abandon_pending!(ho)
             if save_every !== nothing && n_told(ho) - last_saved >= save_every
                 save_hyperoptimizer(ho, save_path)
                 last_saved = n_told(ho)
             end
             progress !== nothing && ProgressMeter.update!(progress, n_told(ho))
-            (_should_stop_asking(ho) || time_elapsed(executor) >= deadline) && ho.n_pending == 0 && break
+            (_should_stop_asking(ho) || stagnated || time_elapsed(executor) >= deadline) && ho.n_pending == 0 && break
         end
         ho.status = Finished
         save_path !== nothing && save_hyperoptimizer(ho, save_path)
