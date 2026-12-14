@@ -8,6 +8,7 @@ const RESULTS_DIR = joinpath(@__DIR__, "..", "..", "results", "hpobench")
 const OUTDIR = joinpath(@__DIR__, "..", "..", "..", "docs", "src", "figures")
 const GRID = exp10.(range(-5, 0; length=200))
 const DRAWS = 5000
+const BOOTSTRAPS = 1000
 
 function incumbent_trajectory(trials)
     times, values = Float64[], Float64[]
@@ -61,6 +62,40 @@ function add_ranks!(totals, curves, rng)
     return totals
 end
 
+function resample_weights(rng, n)
+    weights = zeros(Int, n)
+    for a in rand(rng, 1:n, n)
+        weights[a] += 1
+    end
+    return weights
+end
+
+function weighted_below!(acc, runs_k, weights_k, runs_j, weights_j)
+    fill!(acc, 0.0)
+    for (x, u) in zip(runs_k, weights_k), (y, v) in zip(runs_j, weights_j)
+        u * v == 0 && continue
+        @. acc += u * v * ((y < x) + (y == x) / 2)
+    end
+    acc ./= sum(weights_k) * sum(weights_j)
+    return acc
+end
+
+function bootstrap_ranks(all_curves, seed)
+    rng = StableRNG(seed)
+    totals = zeros(length(SAMPLERS), length(GRID))
+    acc = zeros(length(GRID))
+    for p in rand(rng, eachindex(all_curves), length(all_curves))
+        curves = all_curves[p]
+        weights = [resample_weights(rng, length(c)) for c in curves]
+        for k in eachindex(curves), j in k+1:length(curves)
+            weighted_below!(acc, curves[k], weights[k], curves[j], weights[j])
+            totals[k, :] .+= acc
+            totals[j, :] .+= 1 .- acc
+        end
+    end
+    return 1 .+ totals ./ length(all_curves)
+end
+
 problems = filter(p -> isdir(joinpath(RESULTS_DIR, p)), readdir(RESULTS_DIR))
 skipped = filter(!complete, problems)
 isempty(skipped) || println("skipping problems without results for every sampler: ", join(skipped, ", "))
@@ -68,17 +103,27 @@ problems = filter(complete, problems)
 rng = StableRNG(1)
 totals = zeros(length(SAMPLERS), length(GRID))
 repeats = typemax(Int)
+all_curves = Vector{Vector{Vector{Float64}}}[]
 for problem in problems
     curves = [load_curves(problem, sampler) for (sampler, _, _) in SAMPLERS]
     global repeats = min(repeats, minimum(length, curves))
     add_ranks!(totals, curves, rng)
+    push!(all_curves, curves)
 end
 ranks = totals ./ (DRAWS * length(problems))
+samples = Vector{Matrix{Float64}}(undef, BOOTSTRAPS)
+Threads.@threads for b in 1:BOOTSTRAPS
+    samples[b] = bootstrap_ranks(all_curves, b)
+end
+sorted = sort.(eachslice(stack(samples); dims=(1, 2)))
+lower = getindex.(sorted, round(Int, 0.025 * BOOTSTRAPS))
+upper = getindex.(sorted, round(Int, 0.975 * BOOTSTRAPS))
 
 fig = Figure(size=(1000, 550), fontsize=22)
 title = "HPOBench tabular, $(length(problems)) problem$(length(problems) == 1 ? "" : "s") ($repeats repeat$(repeats == 1 ? "" : "s"))"
 ax = Axis(fig[1, 1]; title=title, xlabel="fraction of the time limit", ylabel="mean rank", xscale=log10)
 for (k, (_, label, color)) in enumerate(SAMPLERS)
+    band!(ax, GRID, lower[k, :], upper[k, :]; color=(Makie.wong_colors()[color], 0.25))
     stairs!(ax, GRID, ranks[k, :]; step=:post, label=label, color=Makie.wong_colors()[color], linewidth=2)
 end
 xlims!(ax, first(GRID), 1)
