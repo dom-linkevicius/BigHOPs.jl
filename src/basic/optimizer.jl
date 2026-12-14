@@ -138,20 +138,9 @@ end
 
 _should_stop_asking(ho::Hyperoptimizer) = reached_target(ho) || exhausted(ho.sampler, ho) || blocked(ho.sampler, ho)
 
-function _stagnated(ho::Hyperoptimizer, patience, abstol, reltol)
-    patience === nothing && return false
-    best = Inf
-    since = 0
-    for id in ho.completed
-        value = ho.runs[id].value
-        if value < best && !isapprox(value, best; atol=abstol, rtol=reltol)
-            best = value
-            since = 0
-        else
-            since += 1
-        end
-    end
-    return since >= patience
+function _track_improvement(reference, since, value, abstol, reltol)
+    value < reference && !isapprox(value, reference; atol=abstol, rtol=reltol) && return value, 0
+    return reference, since + 1
 end
 
 """
@@ -163,8 +152,9 @@ Given `save_path`, `ho` is checkpointed when the run ends, and also after every 
 Trial start until `time_cap` (seconds) is reached, either waiting for running trials to finish,
 or marking them `Abandoned` if `interrupt=true`. `DistributedQueue` then removes
 their workers, `Threaded` leaves them running unobserved, and `Serial` cannot stop mid-trial.
-Given `patience`, trials also stop starting once `patience` completed trials in a row improve
-the best loss by no more than `isapprox(new, best; atol=abstol, rtol=reltol)` tolerates.
+Given `patience`, trials also stop starting once `patience` completed trials in a row
+in this call improve the best loss by no more than
+`isapprox(new, best; atol=abstol, rtol=reltol)` tolerates.
 """
 function run!(ho::Hyperoptimizer; executor::AbstractExecutor=Serial(),
               save_every::Union{Int,Nothing}=nothing, save_path::Union{AbstractString,Nothing}=nothing,
@@ -199,7 +189,9 @@ function run!(ho::Hyperoptimizer; executor::AbstractExecutor=Serial(),
     start!(executor, ho)
     deadline = time_elapsed(executor) + time_cap
     last_saved = n_told(ho)
-    stagnated = _stagnated(ho, patience, abstol, reltol)
+    reference = ho.best_min_id === nothing ? Inf : ho.runs[ho.best_min_id].value
+    since = 0
+    stagnated = false
     progress = nothing
     if show_progress
         progress = ProgressMeter.Progress(ho.n)
@@ -213,8 +205,12 @@ function run!(ho::Hyperoptimizer; executor::AbstractExecutor=Serial(),
             end
             for (entry, outcome) in poll(executor, interrupt ? max(deadline - time_elapsed(executor), 0) : Inf)
                 tell!(ho, entry, outcome)
+                told = ho.runs[entry.id]
+                if told.status === Completed
+                    reference, since = _track_improvement(reference, since, told.value, abstol, reltol)
+                end
             end
-            stagnated = _stagnated(ho, patience, abstol, reltol)
+            stagnated = patience !== nothing && since >= patience
             interrupt && time_elapsed(executor) >= deadline && ho.n_pending > 0 && _abandon_pending!(ho)
             if save_every !== nothing && n_told(ho) - last_saved >= save_every
                 save_hyperoptimizer(ho, save_path)

@@ -12,7 +12,7 @@ nan_after_first_call(_) = (EARLY_STOPPING_CALLS[] += 1; EARLY_STOPPING_CALLS[] =
     @test length(ho_flat.runs) == 6
     @test ho_flat.status == BigHOPs.Finished
     run!(ho_flat; patience=5, show_progress=false)
-    @test length(ho_flat.runs) == 6
+    @test length(ho_flat.runs) == 11
 
     ho_default = Hyperoptimizer(_ -> 1.0, space; n=20)
     run!(ho_default; show_progress=false)
