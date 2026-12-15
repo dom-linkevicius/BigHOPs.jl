@@ -1,5 +1,8 @@
 # Algorithm comparison benchmarks
 
+!!! warning "Default settings"
+    Currently all samplers in the below benchmarks use their default settings for all problems. Some samplers can be highly sensitive to hyper-parameters, e.g. BOHB currently performs relatively the worst as it approaches the training time limit. Specifically, BOHB is sensitive to its minimum bandwidth on these problems, where every hyperparameter takes values from a grid: raising it from the default $10^{-3}$ to $10^{-1}$ moves BOHB from last to among the best. However, if we only tuned the hyper-parameters for BOHB, the comparison would not be fair. Therefore, for now, we kept the default parameters for all of the samplers in this benchmark (except GP, which refits its kernel hyper-parameters). To track the development of a fairer comparison where the hyper-parameters of all the samplers are tuned see [#142](https://github.com/dom-linkevicius/BigHOPs.jl/issues/142).
+
 This benchmark compares `BigHOPs.jl` samplers on the tabular problems from HPOBench [Eggensperger2021](@cite). The code used to run it can be found in the [GitHub repository](https://github.com/dom-linkevicius/BigHOPs.jl/tree/master/benchmarks).
 
 ![Mean rank and mean normalized regret of Random, Hyperband, ASHA, BOHB and DEHB over the HPOBench tabular problems](figures/hpobench_ranks.png)
@@ -29,5 +32,3 @@ The right panel shows the normalized regret of the incumbent,
 where $y_{inc}$ is the validation error of the incumbent, and $y_{min}$ and $y_{max}$ are the lowest and highest validation errors in the table of the problem at the maximum fidelity, so $0$ is the best configuration and $1$ the worst. A run without a completed trial counts as $\rho = 1$. The regret is averaged over the runs on each problem and then over problems.
 
 Time is shown as a fraction of the time limit of each problem, and a lower rank or regret is better. The shaded bands are 95% bootstrap intervals of the mean rank and mean regret, resampling both the problems and the runs on each problem. Note that since we only use the tabular benchmarks, they return both the validation errors and the time it took to train the model, so the elapsed time is the training time given by the table, plus the time the sampler takes to propose each trial. The used time limits come from the HPOBench code.
-
-All samplers use their default settings. BOHB is sensitive to its minimum bandwidth on these problems, where every hyperparameter takes values from a grid: raising it from the default $10^{-3}$ to $10^{-1}$ moves BOHB from last to first in mean rank at the time limit. A fairer comparison, with tuned settings for every sampler, is tracked in [#142](https://github.com/dom-linkevicius/BigHOPs.jl/issues/142).
