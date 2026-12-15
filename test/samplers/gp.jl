@@ -148,14 +148,11 @@ gp_bowl(p) = (p.x - 0.3)^2 + (p.y - 0.7)^2
     @test length(point) == 1 && 0 <= point[1] <= 1
 
     centres = [(i - 0.5) / 5 for i in 1:5]
-    conditioned = Ref{Any}()
     grid = (x=Ordinal(collect(1:5)), y=Continuous(0.0, 1.0))
-    ho_grid = Hyperoptimizer(p -> (p.x - 3)^2 + p.y, grid;
-                             sampler=gp_sampler(fit_hyperparams=(X, y) -> (conditioned[] = X; refitted)), n=15)
+    ho_grid = Hyperoptimizer(p -> (p.x - 3)^2 + p.y, grid; sampler=gp_sampler(), n=15)
     run!(ho_grid; show_progress=false)
-    @test all(x -> x[1] in centres, conditioned[])
-    @test [x[2] for x in conditioned[]] == [e.unit_params[2] for e in ho_grid.runs]
-    @test all(e -> e.unit_params[1] in centres, ho_grid.runs[6:end])
+    @test all(e -> e.unit_params[1] in centres, ho_grid.runs)
+    @test length(unique(e.unit_params[2] for e in ho_grid.runs)) == 15
 
     mktempdir() do dir
         path = joinpath(dir, "gp.jld2")

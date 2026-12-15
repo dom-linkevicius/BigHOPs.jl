@@ -74,4 +74,4 @@ from_unit(d::Union{Nominal,Ordinal}, u::Real) = d.values[clamp(ceil(Int, u * len
 from_unit(d::Continuous, u::Real) = d.transform(d.min + clamp(u, 0.0, 1.0) * (d.max - d.min))
 
 snap_unit(d::Union{Nominal,Ordinal}, u::Real) = (clamp(ceil(Int, u * length(d)), 1, length(d)) - 0.5) / length(d)
-snap_unit(::Continuous, u::Real) = Float64(u)
+snap_unit(::Continuous, u::Real) = u
