@@ -144,8 +144,18 @@ gp_bowl(p) = (p.x - 0.3)^2 + (p.y - 0.7)^2
 
     smooth = posterior(GP(SqExponentialKernel())(ColVecs(rand(StableRNG(2), 1, 20)), 1e-4), randn(StableRNG(3), 20))
     @test_throws Exception rand(StableRNG(4), smooth(ColVecs(rand(StableRNG(5), 1, 1000))))
-    point = ThompsonSampling(1000; jitter=1e-6)(smooth, 1, StableRNG(4))
+    point = ThompsonSampling(1000; jitter=1e-6)(smooth, (x=Continuous(0.0, 1.0),), StableRNG(4))
     @test length(point) == 1 && 0 <= point[1] <= 1
+
+    centres = [(i - 0.5) / 5 for i in 1:5]
+    conditioned = Ref{Any}()
+    grid = (x=Ordinal(collect(1:5)), y=Continuous(0.0, 1.0))
+    ho_grid = Hyperoptimizer(p -> (p.x - 3)^2 + p.y, grid;
+                             sampler=gp_sampler(fit_hyperparams=(X, y) -> (conditioned[] = X; refitted)), n=15)
+    run!(ho_grid; show_progress=false)
+    @test all(x -> x[1] in centres, conditioned[])
+    @test [x[2] for x in conditioned[]] == [e.unit_params[2] for e in ho_grid.runs]
+    @test all(e -> e.unit_params[1] in centres, ho_grid.runs[6:end])
 
     mktempdir() do dir
         path = joinpath(dir, "gp.jld2")
@@ -174,9 +184,9 @@ end
 
     resolved_when_asked = Int[]
     ho_ref = Ref{Any}()
-    function recording_next_point(post, d, rng)
+    function recording_next_point(post, candidates, rng)
         push!(resolved_when_asked, count(e -> e.status !== BigHOPs.Pending, view(ho_ref[].runs, 1:5)))
-        return rand(rng, d)
+        return rand(rng, length(candidates))
     end
     slow_bowl(p) = (sleep(0.05 * rand()); gp_bowl(p))
     ho_ref[] = Hyperoptimizer(slow_bowl, (x=Continuous(0.0, 1.0), y=Continuous(0.0, 1.0));
