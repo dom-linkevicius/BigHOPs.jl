@@ -8,7 +8,7 @@ const GRID = exp10.(range(-5, 0; length=200))
 const DRAWS = 5000
 const BOOTSTRAPS = 1000
 const EXTREMES = Dict(String(name) => (parse(Float64, lo), parse(Float64, hi))
-                      for (name, lo, hi, _) in split.(readlines(joinpath(@__DIR__, "table_extremes.csv"))[2:end], ","))
+                      for (name, _, lo, hi, _) in split.(readlines(joinpath(@__DIR__, "problems.csv"))[2:end], ","))
 
 function incumbent_trajectory(trials)
     times, values = Float64[], Float64[]
