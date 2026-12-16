@@ -40,6 +40,7 @@ The package currently implements the following samplers:
 BigHOPs.jl provides some convenience functionality, such as
 - tracking the status of individual trials, such that individual trial failures would not crash the whole optimization run, but should provide enough information to diagnose and reproduce them
 - saving results after each `k` trials in a user specified directory, such that after unexpected crashes and failures it would be possible to easily resume an optimization run
+- stopping a run once a time limit is reached (`time_cap`), or once a given number of completed trials in a row fail to improve the best value (`patience`)
 - conversion of hyperparameter optimization results into a `DataFrames.DataFrame` for easier downstream analysis
 - summary plotting (via a `CairoMakie` extension), showing scatter plots of the objective value against each hyperparameter (with marginal histograms), the objective value over trial id, and the best value found so far over trial id
 - `Stateful` optimization functions, which allow continuation of training from a previous state in samplers such as `Hyperband` or `ASHA`, amortizing some of the optimization costs, as well as allowing saving of data of interest via the `post_artefact`
@@ -77,7 +78,7 @@ candidates = (
     act=Nominal(Function[tanh, abs]),         # values can be functions; plots label them by name
 )
 
-# iterations=2 replays the whole bracket schedule twice: 4 brackets, 138 trials in total.
+# iterations=2 replays the whole bracket schedule twice: 8 brackets, 130 trials in total.
 ho = Hyperoptimizer(Stateful(noisy_bowl), candidates, Hyperband(R=27, iterations=2))
 
 # save_path/save_every checkpoint the run every 10 trials told -- after a crash, resume with
