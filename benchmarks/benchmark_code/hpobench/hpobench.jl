@@ -83,8 +83,7 @@ virtual_seconds(executor, t) = (t - executor.origin).value / 1000
 function run_repeat(problem, sampler, seed, time_cap)
     ho = make(problem, sampler, seed)
     executor = VirtualBenchmarkExecutor(1)
-    patience = startswith(sampler, "gp") ? 100 : nothing
-    run!(ho; executor, time_cap, interrupt=true, show_progress=false, patience)
+    run!(ho; executor, time_cap, interrupt=true, show_progress=false, patience=1000)
     told = filter(e -> e.status == BigHOPs.Completed, ho.runs)
     return (r=UInt16[get(e.params, :r, problem.R) for e in told], val_error=Float64[e.value for e in told],
             test_error=Float64[e.post_artefact.test_error for e in told],
